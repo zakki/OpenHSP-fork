@@ -37,7 +37,6 @@ OpenGL ES2.0 or later / EGL
 	SDL2 / SDL2-mixer
 	gtk+-2
 	libcurl4
-	libgpiod2
 	libffi
 
 For Debian (Ubuntu), you can install the library from the package manager as follows.
@@ -48,7 +47,6 @@ For Debian (Ubuntu), you can install the library from the package manager as fol
 	sudo apt install -y libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev
 	sudo apt install -y libgles2-mesa-dev libegl1-mesa-dev
 	sudo apt install -y libcurl4-openssl-dev
-	sudo apt install -y libgpiod2 libgpiod-dev
 	sudo apt install -y libffi-dev
 
 The repository contains only the source, so you need to compile it with make. (If it doesn't compile correctly depending on your Linux version or distribution, you'll need to fix it.)
@@ -82,6 +80,23 @@ To uninstall, use the same `PREFIX` and directory settings as for installation:
 
 User-added files are preserved. The legacy Raspberry Pi build also supports
 `make -f makefile.raspbian install` / `uninstall`.
+
+GPIO support is optional. The default `GPIO=auto` enables gpiod when `pkg-config`
+finds libgpiod 1.x or 2.x development files (`sudo apt install libgpiod-dev` on
+Debian/Ubuntu). To select explicitly:
+
+	make GPIO=gpiod      # Require libgpiod development files
+	make GPIO=sysfs      # Use the legacy sysfs interface
+	make GPIO=none       # Disable GPIO by default
+
+Use the same `GPIO` setting for `make install`. It also sets the runtime default;
+`OPENHSP_GPIO_PROVIDER` overrides it with `gpiod`, `sysfs`, `none`, or a provider
+file path. For gpiod, `OPENHSP_GPIO_CHIP` selects the device (default
+`/dev/gpiochip0`), and ports 0..31 are chip offsets. Sysfs uses global GPIO
+numbers and is never selected as an automatic fallback.
+
+`devinfo message, "error"` reports the latest `devcontrol` or `devprm` error,
+which is cleared when either command succeeds.
 
 
 # Legacy Raspberry Pi installation
