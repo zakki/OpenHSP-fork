@@ -58,6 +58,31 @@ Use “setup.sh” for install the library and build or or try make from command
 
 The necessary tools have been compiled and HSP3 is ready for use.
 
+To install the tools, headers, manuals, samples, and shared assets:
+
+	sudo make install
+
+The default prefix is `/usr/local`, with commands in `bin` and supporting files
+in `lib/openhsp`. Open `lib/openhsp/index.htm` (Japanese) or `index_en.htm`
+(English) for the manuals, or use `man hspcmp` for command-line help. Copy
+installed samples to a writable directory before editing or compiling them.
+
+For an installation under your home directory, use:
+
+	make install PREFIX="$HOME/.local"
+
+Add `$HOME/.local/bin` to `PATH`. For packaging, use `DESTDIR` to stage files
+without changing their runtime paths:
+
+	make install PREFIX=/usr DESTDIR=/path/to/staging
+
+To uninstall, use the same `PREFIX` and directory settings as for installation:
+
+	sudo make uninstall
+
+User-added files are preserved. The legacy Raspberry Pi build also supports
+`make -f makefile.raspbian install` / `uninstall`.
+
 
 # Legacy Raspberry Pi installation
 
