@@ -81,6 +81,19 @@ To uninstall, use the same `PREFIX` and directory settings as for installation:
 User-added files are preserved. The legacy Raspberry Pi build also supports
 `make -f makefile.raspbian install` / `uninstall`.
 
+On Debian/Ubuntu, you can use `checkinstall` instead of `sudo make install` to
+create and install a local `.deb` package. After building with `make`, run:
+
+	sudo apt install checkinstall
+	sudo checkinstall -D --pkgname=openhsp --pkgversion="$(date +%Y%m%d)" \
+		--nodoc make install
+
+Confirm the package details when prompted. Pass the same `GPIO` setting used
+for building to `make install`. To remove this package, use the package manager
+instead of `make uninstall`:
+
+	sudo apt remove openhsp
+
 GPIO support is optional. The default `GPIO=auto` enables gpiod when `pkg-config`
 finds libgpiod 1.x or 2.x development files (`sudo apt install libgpiod-dev` on
 Debian/Ubuntu). To select explicitly:
