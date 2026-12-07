@@ -40,6 +40,10 @@ void bms_send( BMSCR *bm, int x, int y, int sx, int sy );
 #define code_getdi exinfo->HspFunc_prm_getdi
 #define code_gets exinfo->HspFunc_prm_gets
 #define code_getds exinfo->HspFunc_prm_getds
+#define code_getns exinfo->HspFunc_prm_getns
+#define code_getnds exinfo->HspFunc_prm_getnds
+#define code_getl exinfo->HspFunc_prm_getl
+#define code_getdl exinfo->HspFunc_prm_getdl
 
 #define getbmscr exinfo->HspFunc_getbmscr
 #define getobj exinfo->HspFunc_getobj

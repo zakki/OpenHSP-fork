@@ -1,6 +1,6 @@
 ------------------------------------------------------------------------------
-Hot Soup Processor ver3.6                           HSP : Hot Soup Processor
-SDK仕様ガイド                         copyright 1997-2021 (c) onion software
+Hot Soup Processor ver3.8                           HSP : Hot Soup Processor
+SDK仕様ガイド                         copyright 1997-2026 (c) onion software
 ------------------------------------------------------------------------------
 
 ・プラグイン開発マニュアル
@@ -55,6 +55,12 @@ HSP拡張プラグインの規定
 
 このドキュメントのバージョン履歴
 
+	■HSP ver3.8
+
+	HSP3.8までの現行実装(64bit/UTF-8/int64対応)に合わせて、HSPEXINFO/HSPCTX/
+	HSPOBJINFO/BMSCR/PVal/HspVarProc/HSPHED/STRUCTDAT等の構造体定義・定数・
+	イベント仕様および誤記を修正・追記しました。
+
 	■HSP ver3.6
 
 	HSP3.6で修正されたBMSCR構造体メンバについて明記しました。
@@ -62,7 +68,7 @@ HSP拡張プラグインの規定
 
 	■HSP ver3.5
 
-	HSP3.6で追加されたパラメーター取得、code_getns/code_getndsについて追記しました。
+	HSP3.5で追加されたパラメーター取得、code_getns/code_getndsについて追記しました。
 
 	■HSP ver3.2β4
 
@@ -180,8 +186,9 @@ HSP拡張プラグインの規定
 
 プラグイン開発に必要なもの
 
-	HSP拡張プラグインDLLを使用する場合は、Windows 32bit DLLをダイナミックに
-	リンクします。スタティックライブラリの場合は、HSPランタイムとリンクして、
+	HSP拡張プラグインDLLを使用する場合は、Windows DLL(32bit/64bit)をダイナミックに
+	リンクします(Linux環境では共有ライブラリ/.soにも対応しています)。
+	スタティックライブラリの場合は、HSPランタイムとリンクして、
 	プラグインを同梱した形のランタイムを作成できる形になります。
 
 	プラグイン側の開発は、特に制限なくWindows APIやライブラリが使用できます。
@@ -210,8 +217,8 @@ Ver2.61までのプラグインとの違い
 
 	・DLL呼び出し
 
-		#uselib、#func命令により登録される
-		命令の新規作成が可能
+		#uselib、#func、#cfunc命令により登録される
+		命令・関数の新規作成が可能
 		変数の型操作や管理情報にアクセスが可能
 		バッファの自動確保、イベントのキャプチャーが可能
 
@@ -310,8 +317,10 @@ HSP3プラグイン概要
 	FunctionTypeは、おおまかにカテゴリを分けるための番号と考えて下さい。
 	効率の面から、システム変数、関数、命令ごとに別なFunctionTypeを割り振って
 	おくことを推奨しています。
-	FunctionTypeは、拡張プラグインが登録された順番に16から値が割り振られ
-	ます。FunctionTypeは、8192まで登録することができます。
+	FunctionTypeは、外部プラグイン(#regcmd)が登録された順番に
+	HSP3_TYPE_PLUGIN(100)から値が割り振られます(18〜99はビルトイン拡張用)。
+	中間コードのタイプ値フィールドは12bit(0xfff)のため、FunctionTypeは
+	4095まで登録することができます。
 
 	■HSP3VarFunction
 
@@ -367,18 +376,26 @@ HSP3DLL Functionを利用した命令拡張について
 
 	HSP3では、数値や文字列など異なる型を扱うためにタイプIDを使って判別を
 	行なっています。
-	変数に格納される値のタイプとして使用されるIDは以下の通りです。
+	変数に格納される値のタイプとして使用される標準のIDは以下の通りです。
 
-		#define HSPVAR_FLAG_STR 2	// SJIS文字列(str)
+		#define HSPVAR_FLAG_NONE 0	// 未定義
+		#define HSPVAR_FLAG_LABEL 1	// ラベル型(label)
+		#define HSPVAR_FLAG_STR 2	// 文字列(str)
 		#define HSPVAR_FLAG_DOUBLE 3	// 64bit実数(double)
 		#define HSPVAR_FLAG_INT 4	// 32bit整数(int)
+		#define HSPVAR_FLAG_STRUCT 5	// モジュール変数(struct)
+		#define HSPVAR_FLAG_COMSTRUCT 6	// COMオブジェクト(comobj)
+		// 7はVARIANT型(HSPVAR_FLAG_VARIANT)で予約済み
+		#define HSPVAR_FLAG_INT64 8	// 64bit整数(int64)
+		#define HSPVAR_FLAG_USERDEF 9	// 拡張型の開始ID
 
-	これ以外の値は、拡張されたVarTypeとして扱われます。
+	HSPVAR_FLAG_USERDEF(9)以降の値は、拡張されたVarTypeとして扱われます。
 	プラグインで利用するパラメーターや情報は、これらの値を標準的に
 	扱うことができます。また、プラグインの関数が返す値としても上のタイプを
 	指定することができます。
-	文字列は、C形式(終端コード0が付加された8bitの列)で日本語をShiftJIS
-	コードで格納しているので注意してください。
+	文字列は、C形式(終端コード0が付加された8bitの列)で格納されます。
+	通常のWindows版では日本語をShiftJISコード、Unicode版(hsp3utf等)や
+	Linux版などHSPUTF8有効ランタイムではUTF-8で格納しているので注意してください。
 
 	タイプIDは、型情報以外にHSP3TypeFunctionのコードを示すものとしても
 	利用されます。(FunctionTypeとも呼ばれます)
@@ -391,8 +408,12 @@ HSP3DLL Functionを利用した命令拡張について
 		#define TYPE_INTFUNC 13		// 内蔵関数
 		#define TYPE_SYSVAR 14		// 内蔵システム変数
 		#define TYPE_PROGCMD 15		// 内蔵命令(プログラム制御)
+		#define TYPE_DLLFUNC 16		// 外部DLL拡張命令・関数
+		#define TYPE_DLLCTRL 17		// 拡張DLLコントロールコマンド
+		#define TYPE_USERDEF 18		// ビルトイン拡張・ユーザー定義の開始ID
 
-	タイプID16以降は、プラグインで拡張されたタイプとなります。
+	TYPE_USERDEF(18)〜99はビルトイン拡張などで使用され、#regcmdにより
+	登録される外部プラグインにはHSP3_TYPE_PLUGIN(100)以降が割り当てられます。
 	これらのタイプIDは、プラグイン内部ではそれほど意識する必要はありません。
 	内蔵のタイプIDを置き換えたり、キーワードを定義することで、内蔵命令
 	そのものを置き換えたり、キーワードを変更することが可能になります。
@@ -411,10 +432,11 @@ HSP3TypeFunctionの初期化
 	これにより、HSPランタイム起動時に指定されたDLLファイル内の初期化関数が
 	呼ばれることになります。
 	初期化関数名は、DLLからエクスポートされた名前を正確に指定しなければ
-	なりません。VC++からエクスポートした場合には、先頭に「_」が、最後に
-	「@4」が付加されるので、それを含めた名前を記述します。
-	(VC++以外のコンパイラで作成されたDLLの場合は、エクスポート名のルールが
-	異なります。詳しくは、それぞれの環境の資料を参照してください。)
+	なりません。32bit版VC++からstdcallでエクスポートした場合には、先頭に「_」が、
+	最後に「@4」が付加されるので、それを含めた名前を記述します。
+	(64bit版(x64)では名前修飾は付加されません。また、VC++以外のコンパイラで
+	作成されたDLLの場合はエクスポート名のルールが異なる場合があります。
+	詳しくは、それぞれの環境の資料を参照してください。)
 	変数型拡張数は、HSP3VarFunctionを拡張する場合に指定するパラメーターです。
 	HSP3TypeFunctionのみ拡張する場合は、0かまたは省略して構いません。
 	HSP3VarFunctionを拡張する場合は、拡張する個数を指定する必要があります。
@@ -461,8 +483,8 @@ HSP3TypeFunctionの初期化
 
 		// イベントコールバックファンクション
 		//
-		int (* msgfunc) (int,int,int);				// Windowメッセージコールバック
-		int (* eventfunc) (int,int,int,void *);		// HSPイベントコールバック
+		int (* msgfunc) (int, HSPPTRINT, HSPPTRINT);			// Windowメッセージコールバック(現行ランタイムでは未使用)
+		int (* eventfunc) (int, HSPPTRINT, HSPPTRINT, void *);		// HSPイベントコールバック
 
 	} HSP3TYPEINFO;
 
@@ -579,8 +601,8 @@ HSP3TypeFunctionの初期化
 	//
 	//			'('で始まるかを調べる
 	//
-	if ( *type != TYPE_MARK ) throw HSPERR_INVALID_FUNCPARAM;
-	if ( *val != '(' ) throw HSPERR_INVALID_FUNCPARAM;
+	if ( *type != TYPE_MARK ) puterror( HSPERR_INVALID_FUNCPARAM );
+	if ( *val != '(' ) puterror( HSPERR_INVALID_FUNCPARAM );
 	code_next();
 
 
@@ -598,8 +620,8 @@ HSP3TypeFunctionの初期化
 
 	//			')'で終わるかを調べる
 	//
-	if ( *type != TYPE_MARK ) throw HSPERR_INVALID_FUNCPARAM;
-	if ( *val != ')' ) throw HSPERR_INVALID_FUNCPARAM;
+	if ( *type != TYPE_MARK ) puterror( HSPERR_INVALID_FUNCPARAM );
+	if ( *val != ')' ) puterror( HSPERR_INVALID_FUNCPARAM );
 	code_next();
 
 	*type_res = HSPVAR_FLAG_INT;		// 返値のタイプを整数に指定する
@@ -624,11 +646,11 @@ HSP3TypeFunctionの初期化
 	行なう必要がありましたが、HSP3では内部で例外によりエラートラップを
 	行なっているためチェックの必要はありません。)
 
-	int code_getdi( int defval );
+	int code_getdi( const int defval );
 
 	整数値を取得します。パラメーターが省略された場合は、defvalを
 	デフォルトの値として返します。
-	実数(double)の場合は、整数に変換されたものを取得します。
+	実数(double)や64bit整数(int64)の場合は、32bit整数に変換されたものを取得します。
 	それ以外の型はエラーになります。
 
 	int code_geti( void );
@@ -636,11 +658,24 @@ HSP3TypeFunctionの初期化
 	code_getdiと同じですが、デフォルト値はありません。
 	パラメーターが省略された場合はエラーとなります。
 
-	double code_getdd( double defstr );
+	int64_t code_getdl( const int64_t defval );
+
+	HSP3.8から追加された項目です。
+	64bit整数値を取得します。パラメーターが省略された場合は、defvalを
+	デフォルトの値として返します。
+	32bit整数(int)や実数(double)の場合は、64bit整数に変換されたものを取得します。
+	それ以外の型はエラーになります。
+
+	int64_t code_getl( void );
+
+	code_getdlと同じですが、デフォルト値はありません。
+	パラメーターが省略された場合はエラーとなります。
+
+	double code_getdd( const double defval );
 
 	実数値を取得します。パラメーターが省略された場合は、defvalを
 	デフォルトの値として返します。
-	整数(int)の場合は、実数に変換されたものを取得します。
+	整数(int)や64bit整数(int64)の場合は、実数に変換されたものを取得します。
 	それ以外の型はエラーになります。
 
 	double code_getd( void );
@@ -648,7 +683,7 @@ HSP3TypeFunctionの初期化
 	code_getddと同じですが、デフォルト値はありません。
 	パラメーターが省略された場合はエラーとなります。
 
-	char *code_getds( char *defstr );
+	char *code_getds( const char *defstr );
 
 	文字列のポインタを取得します。パラメーターが省略された場合は、
 	defstrをデフォルトとして返します。
@@ -683,9 +718,9 @@ HSP3TypeFunctionの初期化
 	PValポインタは、変数の情報が格納されている情報への
 	ポインタとなります。
 	取得した変数の型は、PVal->flagで調べることができます。
-	取得した変数に代入を行なう場合には、code_setvを使用します。
+	取得した変数に代入を行なう場合には、code_setvaを使用します。
 
-	void code_setva( PVal *pval, APTR aptr, int type, void *ptr );
+	void code_setva( PVal *pval, APTR aptr, int type, const void *ptr );
 
 	APTRとPValのポインタをもとに、変数に値を代入します。
 	typeに代入する値の型(HSPVAR_FLAG_*)を、ptrに値が格納されている
@@ -744,7 +779,7 @@ HSP3TypeFunctionの初期化
 	使用してください。
 
 	char *code_getns( void );
-	char *code_getnds( char *defstr );
+	char *code_getnds( const char *defstr );
 
 	HSP3.5から追加された項目です。
 	文字列パラメーターを取得するcode_gets/code_getdsと基本的な機能は変わりませんが、
@@ -776,7 +811,7 @@ HSP3TypeFunctionの初期化
 	int *actscr;		// Active Window ID
 	int *nptype;		// Next Parameter Type
 	int *npval;			// Next Parameter Value
-	int *strsize;		// StrSize Buffer
+	HSPPTRINT *strsize;	// StrSize Buffer
 	char *refstr;		// RefStr Buffer
 	//
 	void *(*HspFunc_prm_getv)( void );
@@ -784,9 +819,9 @@ HSP3TypeFunctionの初期化
 	int (*HspFunc_prm_getdi)( const int defval );
 	char *(*HspFunc_prm_gets)( void );
 	char *(*HspFunc_prm_getds)( const char *defstr );
-	int (*HspFunc_val_realloc)( PVal *pv, int size, int mode );
-	int (*HspFunc_fread)( char *fname, void *readmem, int rlen, int seekofs );
-	int (*HspFunc_fsize)( char *fname );
+	int (*HspFunc_val_realloc)( PVal *pv, HSPPTRINT size, int mode );
+	ptrdiff_t (*HspFunc_fread)( char *fname, void *readmem, ptrdiff_t rlen, ptrdiff_t seekofs );
+	ptrdiff_t (*HspFunc_fsize)( char *fname );
 	void *(*HspFunc_getbmscr)( int wid );
 	int (*HspFunc_getobj)( int wid, int id, void *inf );
 	int (*HspFunc_setobj)( int wid, int id, const void *inf );
@@ -794,7 +829,7 @@ HSP3TypeFunctionの初期化
 	//		HSP internal info data (3.0)
 	//
 	int *npexflg;	// Next Parameter ExFlg
-	void *hspctx;	// HSP context ptr
+	HSPCTX *hspctx;	// HSP context ptr
 
 	//		Enhanced data (3.0)
 	//
@@ -811,11 +846,11 @@ HSP3TypeFunctionの初期化
 	PVal *(*HspFunc_prm_getpval)( void );
 	APTR (*HspFunc_prm_getva)( PVal **pval );
 	void (*HspFunc_prm_setva)( PVal *pval, APTR aptr, int type, const void *ptr );
-	char *(*HspFunc_malloc)( int size );
+	char *(*HspFunc_malloc)( size_t size );
 	void (*HspFunc_free)( void *ptr );
-	char *(*HspFunc_expand)( char *ptr, int size );
+	char *(*HspFunc_expand)( char *ptr, size_t size );
 	IRQDAT *(*HspFunc_addirq)( void );
-	int (*HspFunc_hspevent)( int event, int prm1, int prm2, void *prm3 );
+	int (*HspFunc_hspevent)( int event, HSPPTRINT prm1, HSPPTRINT prm2, void *prm3 );
 	void (*HspFunc_registvar)( int flag, HSPVAR_COREFUNC func );
 	void (*HspFunc_setpc)( const unsigned short *pc );
 	void (*HspFunc_call)( const unsigned short *pc );
@@ -832,8 +867,13 @@ HSP3TypeFunctionの初期化
 
 	//		Enhanced data (3.5)
 	//
-	char *(*HspFunc_prm_getns)(void);
-	char *(*HspFunc_prm_getnds)(const char *defstr);
+	char *(*HspFunc_prm_getns)( void );
+	char *(*HspFunc_prm_getnds)( const char *defstr );
+
+	//		Enhanced data (3.8)
+	//
+	int64_t (*HspFunc_prm_getl)( void );
+	int64_t (*HspFunc_prm_getdl)( const int64_t defval );
 
 	} HSPEXINFO;
 
@@ -855,7 +895,8 @@ HSP3TypeFunctionの初期化
 	void *getbmscr( int wid );
 
 	widで指定したウインドゥIDの情報を返します。
-	ウインドウIDが不正な場合はエラー例外が発生します。
+	現行実装ではgetbmscr内でウインドゥIDの範囲チェックやエラー例外の送出を
+	行なっていないため、必ず有効なウインドゥIDを指定してください。
 	HSP3の標準GUIを使用している場合は、BMSCR構造体へのポインタになります。
 	BMSCR構造体についての詳細は、別項を参照してください。
 	また、現在の操作先ウインドゥIDは、active_windowマクロによって取得する
@@ -871,9 +912,9 @@ HSP3TypeFunctionの初期化
 	コピーされることになります。
 	HSPOBJINFO構造体については、オブジェクト情報についての項目を参照
 	してください。
-	返値は、正常に終了した場合は0に、それ以外の値はエラーを示します。
+	返値は、正常に終了した場合は0を返します(異常時はエラー例外が発生します)。
 
-	int setobj( int wid, int id, void *inf );
+	int setobj( int wid, int id, const void *inf );
 
 	widで指定したウインドゥIDに配置されている、idで指定された番号の
 	オブジェクト情報を設定します。
@@ -883,7 +924,7 @@ HSP3TypeFunctionの初期化
 	コピーされることになります。
 	HSPOBJINFO構造体については、オブジェクト情報についての項目を参照
 	してください。
-	返値は、正常に終了した場合は0に、それ以外の値はエラーを示します。
+	返値は、正常に終了した場合は0を返します(異常時はエラー例外が発生します)。
 
 	int addobj( int wid );
 
@@ -892,21 +933,21 @@ HSP3TypeFunctionの初期化
 	この関数でオブジェクトIDを生成したら、必ずsetobjで正しい情報を設定
 	するようにしてください。
 
-	HspVarProc *HspFunc_getproc( int type );
+	HspVarProc *getproc( int type );
 
 	typeで指定された型(HSPVAR_FLAG_*)を処理するためのHspVarProc構造体
-	ポインタを返します。
+	ポインタを返します(HSPEXINFOのHspFunc_getprocに対応します)。
 
-	HspVarProc *seekproc( char *name );
+	HspVarProc *seekproc( const char *name );
 
 	nameで指定された型を処理するためのHspVarProc構造体ポインタを返します。
 	nameは、それぞれの型で設定されている型名(int,str,double等)を文字列で
 	指定します。これにより、プラグイン等で拡張された型も含めて、処理を
 	行なうための情報を取得、設定することができます。
 
-	void *hspmalloc( int size );
+	char *hspmalloc( size_t size );
 	void hspfree( void *ptr );
-	char *hspexpand( char *ptr, int size );
+	char *hspexpand( char *ptr, size_t size );
 
 	hspmallocと、hspfreeはHSP内部で管理するメモリマネージャーを経由して
 	メモリの確保と解放を行ないます。(malloc/freeと同様の使い方です。)
@@ -915,7 +956,7 @@ HSP3TypeFunctionの初期化
 	hspexpandは、既に確保済みのメモリをより大きなサイズで再確保します。
 	いままで保持されていた内容は変更されません。
 
-	int code_event( int event, int prm1, int prm2, void *prm3 );
+	int code_event( int event, HSPPTRINT prm1, HSPPTRINT prm2, void *prm3 );
 
 	HSP内部イベントを発生させます。
 	詳しくは、HSPイベントについてを参照してください。
@@ -923,7 +964,8 @@ HSP3TypeFunctionの初期化
 	void puterror( HSPERROR err );
 
 	HSPのエラーを発生させます。
-	errに指定するエラーコードは、hsp3plugin.hで定義されています。
+	errに指定するエラーコードは、hsp3debug.h(hsp3plugin.hからインクルード)で
+	定義されています。
 	この関数は実行された後、戻ってきませんので注意してください。
 
 	IRQDAT *addirq( void );
@@ -940,18 +982,19 @@ HSP3TypeFunctionの初期化
 	ストレージコアファンクションの登録は、必ずHSP3TypeFunctionの初期化時に
 	行なう必要があります。
 
-	void code_setpc( unsigned short *pc );
+	void code_setpc( const unsigned short *pc );
 
 	pcで指定したラベルへジャンプ(goto)を行ないます。
 	ラベルは、code_getlbで取得された値を使用します。
 
-	void code_call( unsigned short *pc );
+	void code_call( const unsigned short *pc );
 
 	pcで指定したラベルへサブルーチンコール(gosub)を行ないます。
 	ラベルは、code_getlbで取得された値を使用します。
 
 
 	void (*HspFunc_dim)( PVal *pval, int flag, int len0, int len1, int len2, int len3, int len4 );
+	(hsp3plugin.hでは code_dim マクロとして定義)
 
 	pvalで指定した変数を指定した配列要素で初期化します。
 	dim命令と同様の動作になります。
@@ -961,6 +1004,7 @@ HSP3TypeFunctionの初期化
 	flagで初期化する型を指定します。
 
 	void (*HspFunc_array)( PVal *pval, int offset );
+	(hsp3plugin.hでは code_array マクロとして定義)
 
 	指定した配列要素を指したpvalを作成するために使用します。
 	以下の手順で、各次元の要素を任意に設定することが可能です。
@@ -975,6 +1019,7 @@ HSP3TypeFunctionの初期化
 	アクセスするためのオフセット値(APTR)が設定されます。
 
 	void (*HspFunc_redim)( PVal *pval, int lenid, int len );
+	(hsp3plugin.hでは code_redim マクロとして定義)
 
 	指定した変数の配列を拡張します。
 	pval変数の、指定した次元数lenid(1〜4)に対してlenの大きさに拡張します。
@@ -982,7 +1027,7 @@ HSP3TypeFunctionの初期化
 	char *(*HspFunc_varname)( int id );
 
 	指定したIDの変数名を取得します。
-	IDは、0から始まり変数IDの最大個数(HSPHED構造体のmax_valメンバ)が有効です。
+	IDは、0から始まり(HSPHED構造体のmax_valメンバ - 1)までが有効です。
 	この関数は、HSPオブジェクトに変数名情報が格納されている場合にのみ
 	取得することができます。それ以外の場合は、常に「""」が返されます。
 	(変数名情報は、#cmpopt命令により設定することが可能です。)
@@ -990,7 +1035,7 @@ HSP3TypeFunctionの初期化
 	int (*HspFunc_seekvar)( const char *name );
 
 	指定した変数名を持つ変数IDを取得します。
-	IDは、0から始まり変数IDの最大個数(HSPHED構造体のmax_valメンバ)を持っています。
+	IDは、0から始まり(HSPHED構造体のmax_valメンバ - 1)までが有効です。
 	該当する変数名がなかった場合は、-1を返します。
 	この関数は、HSPオブジェクトに変数名情報が格納されている場合にのみ
 	取得することができます。それ以外の場合は、常に-1が返されます。
@@ -1097,6 +1142,8 @@ BMSCR構造体について
 		int		vp_flag;					// Viewport enable flag (0=none)
 		float	vp_matrix[16];				// Viewport matrix
 
+		std::string resname;				// Resource Name
+
 	} BMSCR;
 
 	各フィールドの詳細は、以下の通りです。
@@ -1164,7 +1211,7 @@ BMSCR構造体について
 
 	画面の描画先にあたるウインドゥのハンドルです。
 
-	HANDLE	hInst;				// Instance of program
+	HINSTANCE	hInst;				// Instance of program
 
 	ウインドゥを管理するプログラムためのインスタンスです。
 
@@ -1182,6 +1229,7 @@ BMSCR構造体について
 		#define HSPWND_TYPE_BUFFER 1
 		#define HSPWND_TYPE_MAIN 2
 		#define HSPWND_TYPE_BGSCR 3
+		#define HSPWND_TYPE_SSPREVIEW 4
 
 	int		wid;			// window ID
 
@@ -1262,8 +1310,9 @@ BMSCR構造体について
 	logfontは選択された論理フォントの構造体が格納されます。
 	HSP3.6以前はLOGFONT構造体が定義されていましたが、HSP3.6以降はポインタに変更されています。
 	プラグインでこの項目を操作することはほとんどないと思われますが、該当する場合は注意してください。
-	HSP3.6以降でも、パディング領域を入れているため従来の構造体からサイズ自体に変更はないので、
-	この変更により、他のメンバが影響を受けることはありません。
+	HSP3.6以降でも、32bit ANSI版ではパディング領域(int logopt[14])を入れているため
+	従来のLOGFONTA構造体(60byte)からサイズ自体に変更はありませんが、64bit版や
+	Unicode版(LOGFONTW)ではポインタサイズや構造体サイズが異なる点に注意してください。
 
 	int		style;				// extra window style
 
@@ -1271,7 +1320,7 @@ BMSCR構造体について
 
 	int		tabmove;			// object TAB move mode
 
-	tabmodeは、[TAB]キーによるオブジェクトフォーカス移動を行なうかどうかのフラグが格納されます。
+	tabmoveは、[TAB]キーによるオブジェクトフォーカス移動を行なうかどうかのフラグが格納されます。
 
 	SIZE	printsize;			// print,mes extent size
 
@@ -1331,13 +1380,19 @@ BMSCR構造体について
 
 	int		fonteff_size;				// effect size for font
 
-	font命令で設定されるメッセージ修飾のさいず情報を保存します。
+	font命令で設定されるメッセージ修飾のサイズ情報を保存します。
 
 	int		vp_flag;					// Viewport enable flag (0=none)
 	float	vp_matrix[16];				// Viewport matrix
 
 	viewcalc命令で設定される座標変換モード及びマトリクス情報が保存されます。
 	この領域は、HSP3Dishでのみ使用され、標準のHSP3では使用されません。
+
+	std::string resname;				// Resource Name
+
+	picload/celload等で読み込まれたリソース(ファイル名)を保存します。
+	(C++標準ライブラリのメンバを含むため、BMSCR全体はC言語互換のPOD構造体
+	ではありません。プラグイン側でコピーやsizeof参照を行なう際は注意してください。)
 
 
 ビットマップ画面への直接書き込み
@@ -1385,14 +1440,14 @@ BMSCR構造体について
 
 	      x = X座標;
 	      y = Y座標;
-	      width = (sx+3)&‾3;
+	      width = (sx+3)&~3;
 	      vram_adr = pBit + ( ( sy - 1 - y ) * width ) + x;
 
 	  (フルカラーモード(1670万色)時)
 
 	      x = X座標;
 	      y = Y座標;
-	      width = ((sx*3)+3)&‾3;
+	      width = ((sx*3)+3)&~3;
 	      vram_adr = pBit + ( ( sy - 1 - y ) * width ) + ( x * 3 );
 
 	３．ビットマップを書き換えた後は、実際の画面の更新をする必要があります
@@ -1448,6 +1503,14 @@ BMSCR構造体について
 		void	(*func_objprm)( struct HSPOBJINFO *, int, void * );
 		void	(*func_delete)( struct HSPOBJINFO * );
 
+		//		Extra Object Info (3.6)
+		//
+		HBRUSH	br_back;
+		COLORREF color_back;
+		COLORREF color_text;
+		int		exinfo1,exinfo2;
+		HSPCTX *hspctx;
+
 	} HSPOBJINFO;
 
 	HSPOBJINFO構造体は、プラグインから取得、設定することが可能です。
@@ -1462,6 +1525,7 @@ BMSCR構造体について
 		#define HSPOBJ_TAB_ENABLE 1	// TABフォーカス移動可能
 		#define HSPOBJ_TAB_DISABLE 2	// TABフォーカス移動不可能
 		#define HSPOBJ_TAB_SKIP 3	// TABフォーカスをスキップ
+		#define HSPOBJ_TAB_SELALLTEXT 4	// フォーカス時にテキスト全選択
 
 	void	*bm;
 
@@ -1471,12 +1535,14 @@ BMSCR構造体について
 
 	配置されているオブジェクトのウインドゥハンドルが格納されています。
 
-	short	option;		// objectのoption(未使用・内部オブジェクトは0)
+	short	option;		// objectのoption
 	int		owid;		// objectのValue(汎用)
 	int		owsize;		// objectの使用サイズ(汎用)
 	HSP3VARSET varset;	// objectから設定される変数の情報
 
 	オブジェクトの処理ルーチンで汎用的に使用できるフィールドです。
+	optionには内部オブジェクトでもHSPOBJ_OPTION_SETFONT(0x100)、
+	HSPOBJ_OPTION_LAYEROBJ(0x8000)、カスタムボタン状態フラグ等が使用されます。
 	varsetは、主にオブジェクトの内容とともに、変数の内容を変更する
 	場合の変数情報を格納するために使用します。
 
@@ -1496,6 +1562,18 @@ BMSCR構造体について
 	func_objprmは、objprm命令からオブジェクトに直接値が送られた時の
 	処理を行なう関数を指定します。引数のintはパラメーター型(HSPVAR_FLAG_*)を
 	void *は、パラメーターのポインタを示します。
+
+	HBRUSH	br_back;
+	COLORREF color_back;
+	COLORREF color_text;
+	int		exinfo1,exinfo2;
+	HSPCTX *hspctx;
+
+	HSP3.6で追加された拡張オブジェクト情報です。
+	objcolorによる背景ブラシ・背景色・文字色、レイヤーオブジェクトや
+	拡張コントロール用の汎用情報(exinfo1, exinfo2)、およびHSPCTXポインタが
+	格納されます。
+
 	これらのコールバック関数とともに、HSPOBJINFO構造体を設定することで
 	独自のオブジェクトを自由に拡張していくことが可能です。
 
@@ -1512,12 +1590,12 @@ HSPイベントについて
 	イベント発生時のコールバック関数を指定することが可能です。
 	カテゴリーは以下のものが用意されています。
 
-	#define HSPEVENT_ENABLE_COMMAND 1	// １ステップ実行時
+	#define HSPEVENT_ENABLE_COMMAND 1	// １ステップ実行時(現行ランタイム未発火)
 	#define HSPEVENT_ENABLE_HSPIRQ 2	// HSP内での割り込み発生時
 	#define HSPEVENT_ENABLE_GETKEY 4	// キーチェック時
 	#define HSPEVENT_ENABLE_FILE 8		// ファイル入出力時
-	#define HSPEVENT_ENABLE_MEDIA 16	// メディア入出力時
-	#define HSPEVENT_ENABLE_PICLOAD 32	// picload命令実行時
+	#define HSPEVENT_ENABLE_MEDIA 16	// メディア入出力時(予約・未実装)
+	#define HSPEVENT_ENABLE_PICLOAD 32	// picload命令実行時(現行ランタイム未発火)
 
 	イベントコールバックを発生させるためには、イベント種別をoption
 	フィールドに設定する必要があります。
@@ -1538,7 +1616,7 @@ HSPイベントについて
 	以下は、HSPEVENT_ENABLE_GETKEYから発生したイベントを処理するための
 	イベント処理関数の例です。
 
-	static int eventfunc( int event, int prm1, int prm2, void *prm3 )
+	static int eventfunc( int event, HSPPTRINT prm1, HSPPTRINT prm2, void *prm3 )
 	{
 		//		イベント処理 (HSPイベント発生時に呼ばれます)
 		//
@@ -1570,29 +1648,29 @@ HSPイベントについて
 
 	プラグインから、HSPイベントを発生させることも可能です。
 
-	int code_event( int event, int prm1, int prm2, void *prm3 );
+	int code_event( int event, HSPPTRINT prm1, HSPPTRINT prm2, void *prm3 );
 
 	の関数で直接イベントをHSPに渡すことができます。
-	これにより、特定ラベルへのジャンプ、サブルーチンジャンプ、
-	変数への代入などを行なうことができます。
-	これらのイベントは、主にウインドゥ上のオブジェクト処理などで
-	使用されています。
+	これにより、割り込みイベント(HSPEVENT_HSPIRQ)の実行や、HSPの
+	ファイルI/O処理の呼び出しなどを行なうことができます。
 
 	HSPイベントは、以下の種類があります。
 	イベントごとに渡されるパラメーターの内容が異なります。
+	(注: HSPEVENT_COMMAND、HSPEVENT_STICK、HSPEVENT_GETPICSIZE、
+	HSPEVENT_PICLOADは定義のみ存在し、現行のランタイム本体からは
+	発火されていません。)
 
-	HSPEVENT_COMMAND
+	HSPEVENT_COMMAND (現行ランタイム未発火)
 		prm1 : 中間コードタイプID
 		prm2 : 中間コードサブID
 		prm3 : なし
 
-		HSPが１命令実行するたびに発生するイベント。
-		内部で実行履歴などを作成するために利用されています。
+		HSPが１命令実行するたびに発生するイベントとして予約されています。
 
 	HSPEVENT_HSPIRQ
-		prm1 : IRQ ID#
-		prm2 : iparam値
-		prm3 : IRQDATのポインタ
+		prm1 : wparam値
+		prm2 : lparam値
+		prm3 : IRQDATのポインタ(iparamはirq->iparamに設定)
 
 		HSP内部割込み発生時の処理イベント。
 
@@ -1603,12 +1681,12 @@ HSPイベントについて
 
 		キー入力チェック時にフックされる割り込みです。
 
-	HSPEVENT_STICK
+	HSPEVENT_STICK (現行ランタイム未発火)
 		prm1 : なし
 		prm2 : なし
 		prm3 : 返値のポインタ
 
-		stick命令チェック時にフックされる割り込みです。
+		stick命令チェック時のフック用として予約されています。
 
 	HSPEVENT_FNAME
 		prm1 : なし
@@ -1637,7 +1715,7 @@ HSPイベントについて
 		prm3 : なし
 
 		HSPEVENT_FNAMEで指定したファイルのサイズを調べます。
-		結果はシステム変数statに返ります。
+		結果はシステム変数strsizeに返ります。
 
 	HSPEVENT_FDELETE
 		prm1 : なし
@@ -1683,21 +1761,21 @@ HSPイベントについて
 		HSPEVENT_FDIRLIST1が確保したメモリを破棄します。
 		必ず、HSPEVENT_FDIRLIST1の後に呼び出されます。
 
-	HSPEVENT_GETPICSIZE
+	HSPEVENT_GETPICSIZE (現行ランタイム未発火)
 		prm1 : なし
 		prm2 : なし
 		prm3 : 返値のポインタ
 
-		HSPEVENT_FNAMEで指定した画像ファイルの読み込み準備を行ないます。
+		HSPEVENT_FNAMEで指定した画像ファイルの読み込み準備用として予約されています。
 		prm3が示すポインタにint型で、X,Yサイズの情報が返されます。
 
-	HSPEVENT_PICLOAD
+	HSPEVENT_PICLOAD (現行ランタイム未発火)
 		prm1 : なし
 		prm2 : なし
 		prm3 : デバイスコンテキストのハンドル(HDC)
 
 		HSPEVENT_GETPICSIZEによって読み込まれた画像ファイルを
-		実際のデバイスに描画します。
+		実際のデバイスに描画する用途として予約されています。
 
 
 
@@ -1719,9 +1797,9 @@ HSPCTX構造体について
 
 	IRQDAT *mem_irq;					// IRQ data ptr
 	int irqmax;							// IRQ data count
-	int iparam;							// IRQ Info data1
-	int wparam;							// IRQ Info data2
-	int lparam;							// IRQ Info data3
+	HSPPTRINT iparam;					// IRQ Info data1
+	HSPPTRINT wparam;					// IRQ Info data2
+	HSPPTRINT lparam;					// IRQ Info data3
 
 	PVal *mem_var;						// var storage index
 	HSPEXINFO30 exinfo;					// HSP function data(3.0)
@@ -1735,8 +1813,8 @@ HSPCTX構造体について
 	int looplev;						// repeat loop level
 	HSPERROR err;						// error code
 	int hspstat;						// HSP status
-	int stat;							// sysvar 'stat'
-	int strsize;						// sysvar 'strsize'
+	HSPPTRINT stat;						// sysvar 'stat'
+	HSPPTRINT strsize;					// sysvar 'strsize'
 	char *refstr;						// RefStr Buffer
 	char *fnbuffer;						// buffer for FILENAME
 	void *instance;						// Instance Handle (windows)
@@ -1756,9 +1834,23 @@ HSPCTX構造体について
 	void (*msgfunc) (HSPCTX *);			// Message Callback Proc.
 	void *wnd_parent;					// Parent Window Handle
 	double refdval;						// sysvar 'refdval'
-	char *cmdline;						// Command Line Parameters
+	char *cmdline;						// Command Line Parameters (HSPAPI)
 
 	HSPEXINFO *exinfo2;					// HSP function data(3.1)
+
+	int	prmstack_max;					// Parameter Stack Max(hsp3cnv) (3.3)
+	int *dsindex;						// DSBuffer index (3.6)
+	int dsindex_size;					// DSBuffer index size (3.6)
+	int language;						// HSPCTX_LANGUAGE_* flag (3.6)
+	int callback_flag;					// Callback flag (3.6)
+	char *modfilename;					// Module File Name Parameters (HSPAPI)
+	char *tvfoldername;					// HSPTV Folder Name Parameters (HSPAPI)
+	char *homefoldername;				// System Folder Name Parameters (HSPAPI)
+	char langcode[4];					// Language country code (2byte ansi)
+
+	char *estmp;						// Extra string buffer
+	int estmp_ptr;						// Extra string buffer pointer
+	int estmp_max;						// Extra string buffer size
 
 	} HSPCTX;
 
@@ -1791,9 +1883,9 @@ HSPCTX構造体について
 	HSP内部の割り込み要因(IRQDAT)の情報を格納します。
 	irqmaxには、格納されているIRQDATの数が入ります。
 
-	int iparam;			// IRQ Info data1
-	int wparam;			// IRQ Info data2
-	int lparam;			// IRQ Info data3
+	HSPPTRINT iparam;		// IRQ Info data1
+	HSPPTRINT wparam;		// IRQ Info data2
+	HSPPTRINT lparam;		// IRQ Info data3
 
 	システム変数iparam,wparam,lparamの内容を保持します。
 
@@ -1841,11 +1933,11 @@ HSPCTX構造体について
 
 	システム変数hspstatの内容を格納します。
 
-	int stat;			// sysvar 'stat'
+	HSPPTRINT stat;			// sysvar 'stat'
 
 	システム変数statの内容を格納します。
 
-	int strsize;			// sysvar 'strsize'
+	HSPPTRINT strsize;		// sysvar 'strsize'
 
 	システム変数strsizeの内容を格納します。
 
@@ -1859,11 +1951,11 @@ HSPCTX構造体について
 
 	char *fnbuffer;			// buffer for FILENAME
 
-	割り込み時に使用されるファイル名の一次記憶バッファのポインタ。
+	割り込み時に使用されるファイル名の一時記憶バッファのポインタ。
 
-	void *intwnd_save;		// Window Handle (interrupt)
+	int intwnd_id;			// Window ID (interrupt)
 
-	Windowsメッセージが送られたウインドゥのハンドルを保存しています。
+	割り込みが発生したウインドゥのIDを保存しています。
 
 	PVal *note_pval;					// MemNote pval
 	APTR note_aptr;						// MemNote aptr
@@ -1927,6 +2019,25 @@ HSPCTX構造体について
 	HSPEXINFO構造体へのポインタを格納します。
 	このメンバは、HSP3.1以降のみ利用可能です。
 
+	int prmstack_max;					// Parameter Stack Max(hsp3cnv) (3.3)
+	int *dsindex;						// DSBuffer index (3.6)
+	int dsindex_size;					// DSBuffer index size (3.6)
+	int language;						// HSPCTX_LANGUAGE_* flag (3.6)
+	int callback_flag;					// Callback flag (3.6)
+	char *modfilename;					// Module File Name Parameters (HSPAPI)
+	char *tvfoldername;					// HSPTV Folder Name Parameters (HSPAPI)
+	char *homefoldername;				// System Folder Name Parameters (HSPAPI)
+	char langcode[4];					// Language country code (2byte ansi)
+	char *estmp;						// Extra string buffer
+	int estmp_ptr;						// Extra string buffer pointer
+	int estmp_max;						// Extra string buffer size
+
+	HSP3.3以降で追加された拡張メンバです。
+	dsindex/dsindex_sizeはstrexchange用の文字列テーブル、language/langcodeは
+	言語情報(HSPCTX_LANGUAGE_EN=0 / HSPCTX_LANGUAGE_JP=1)、callback_flagは
+	コールバック実行中フラグ、modfilename/tvfoldername/homefoldernameは
+	各種パス情報、estmp系は拡張文字列一時バッファを保持します。
+
 
 ライブラリ情報について
 
@@ -1974,6 +2085,7 @@ HSPCTX構造体について
 	提供します。
 	STRUCTDAT構造体は以下のように定義されています。
 
+		#ifdef PTR64BIT
 		typedef struct STRUCTDAT {
 			short	index;		// base LIBDAT index
 			short	subid;		// struct index
@@ -1983,12 +2095,35 @@ HSPCTX構造体について
 			int	size;		// struct size (stack)
 			int	otindex;	// OT index(Module) / cleanup flag(Dll)
 			void	*proc;		// proc address
+			int	funcflag;	// function flags(Module)
 		} STRUCTDAT;
+		#else
+		typedef struct STRUCTDAT {
+			short	index;		// base LIBDAT index
+			short	subid;		// struct index
+			int	prmindex;	// STRUCTPRM index(MINFO)
+			int	prmmax;		// number of STRUCTPRM
+			int	nameidx;	// name index (DS)
+			int	size;		// struct size (stack)
+			int	otindex;	// OT index(Module) / cleanup flag(Dll)
+			union {
+				void	*proc;		// proc address
+				int	funcflag;	// function flags(Module)
+			};
+		} STRUCTDAT;
+		#endif
 
-	STRUCTDATは、スクリプトによって定義された１つのユーザー定義命令
-	(#deffunc、#func、#comfunc)に関する情報が含まれています。
+		(64bit環境ではaxファイル上の形式としてHED_LIBDAT/HED_STRUCTDATが
+		分離されており、読み込み時に実行時構造体LIBDAT/STRUCTDATへ展開されます。)
+
+	STRUCTDATは、スクリプトによって定義された１つのユーザー定義命令・関数
+	(#deffunc、#defcfunc、#func、#cfunc、#comfunc等)に関する情報が含まれています。
 	indexは、対応するライブラリ情報インデックスを示します。
-	(indexが示すLIBDAT構造体が関連していることになります。)
+	(indexが示すLIBDAT構造体が関連していることになります。また、モジュール
+	定義の場合は STRUCTDAT_INDEX_FUNC(-1)、STRUCTDAT_INDEX_CFUNC(-2)、
+	STRUCTDAT_INDEX_STRUCT(-3) の特殊値が格納されます。)
+	funcflagには、モジュール命令のフラグ(STRUCTDAT_FUNCFLAG_CLEANUP = 0x10000 等)
+	が格納されます。
 	subidは、ファンクション情報(自分自身)のインデックスIDが格納されます。
 	(「&hspctx->mem_finfo[インデックスID]」のインデックスになります。)
 	ただし、特殊なタイプでは以下の値が格納されます。
@@ -2018,9 +2153,10 @@ HSPCTX構造体について
 	otindexは、情報のタイプによって内容が分かれます。
 
 		ユーザー定義命令時        : OTインデックス(ラベル情報)
-		外部DLL定義命令時         : クリーンアップ命令フラグ(0〜1)
+		外部DLL定義命令時         : DLL関数フラグ(ビットOR)
+		                            STRUCTDAT_OT_CLEANUP(1) / STATEMENT(2) / FUNCTION(4)
 		COMオブジェクト定義命令時 : インポートID(序数)
-		モジュール変数情報時      : 0(なし)
+		モジュール変数情報時      : 0(なし) または #modtermデストラクタのSTRUCTDATインデックス
 
 
 	STRUCTPRM *mem_minfo;				// Parameter info
@@ -2045,6 +2181,7 @@ HSPCTX構造体について
 		#define MPTYPE_INUM 4		// 整数
 		#define MPTYPE_STRUCT 5		// モジュール変数型
 		#define MPTYPE_LABEL 7		// ラベル型
+		#define MPTYPE_INT64 8		// 64bit整数(HSP3.8〜)
 
 		#define MPTYPE_LOCALVAR -1	// ローカル変数
 		#define MPTYPE_ARRAYVAR -2	// 配列変数
@@ -2056,19 +2193,24 @@ HSPCTX構造体について
 		#define MPTYPE_PPVAL -8		// PVALへのポインタ
 		#define MPTYPE_PBMSCR -9	// BMSCRへのポインタ
 		#define MPTYPE_PVARPTR -10	// 変数情報へのポインタ
-		#define MPTYPE_IMODULEVAR -11	// モジュール変数名
+		#define MPTYPE_IMODULEVAR -11	// モジュール変数名(modinit)
 
 		#define MPTYPE_IOBJECTVAR -12	// COMオブジェクト型
 		#define MPTYPE_LOCALWSTR -13	// ローカル文字列(Unicode)
 		#define MPTYPE_FLEXSPTR -14	// sptr
 		#define MPTYPE_FLEXWPTR -15	// wptr
 		#define MPTYPE_PTR_REFSTR -16	// refstrへのポインタ
+		#define MPTYPE_PTR_EXINFO -17	// HSPEXINFOへのポインタ
+		#define MPTYPE_PTR_DPMINFO -18	// DPM情報へのポインタ
+		#define MPTYPE_NULLPTR -19	// NULLポインタ
+		#define MPTYPE_TMODULEVAR -20	// モジュール変数名(modterm)
 
 	subidには、通常自分自身のID(パラメーター情報インデックス)が格納
 	されています。
 	ただし、特殊なタイプでは以下の値が格納されます。
 
 		#define STRUCTPRM_SUBID_STACK -1 // スタック内のローカル変数
+		#define STRUCTPRM_SUBID_STID -2  // 構造体/DLL定義時の自ID指定用
 
 
 PVal構造体について
@@ -2090,11 +2232,11 @@ PVal構造体について
 
 		//	Memory Data structure (3.0 compatible)
 		//
-		void	*master;	// Master pointer for data
-		short	autoresize;	// Auto Array Expand Flag
-		short	arraycnt;	// Array Set Count
-		int		offset;		// Array Data Offset
-		int		arraymul;	// Array Multiple Value
+		void	*master;			// Master pointer for data
+		unsigned short	support;	// Support Flag
+		short	arraycnt;			// Array Set Count
+		int		offset;				// Array Data Offset
+		int		arraymul;			// Array Multiple Value
 	} PVal;
 
 	先頭部分のフィールドは、HSP2.5以降のPVAL2構造体と完全な互換性があります。
@@ -2108,11 +2250,16 @@ PVal構造体について
 	変数の型が格納されています。
 	以下のいずれか、または拡張されたVarTypeの値になります。
 
-		#define HSPVAR_FLAG_STR 2	// SJIS文字列(str)
+		#define HSPVAR_FLAG_LABEL 1	// ラベル型(label)
+		#define HSPVAR_FLAG_STR 2	// 文字列(str)
 		#define HSPVAR_FLAG_DOUBLE 3	// 64bit実数(double)
 		#define HSPVAR_FLAG_INT 4	// 32bit整数(int)
+		#define HSPVAR_FLAG_STRUCT 5	// モジュール変数(struct)
+		#define HSPVAR_FLAG_COMSTRUCT 6	// COMオブジェクト(comobj)
+		// 7はVARIANT型(HSPVAR_FLAG_VARIANT)で予約済み
+		#define HSPVAR_FLAG_INT64 8	// 64bit整数(int64)
 
-	short	mode;		// mode (0=normal/1=clone/2=alloced)
+	short	mode;		// mode (HSPVAR_MODE_*)
 
 	変数が作成されたモードが格納されています。
 	以下のいずれかの値になります。
@@ -2140,15 +2287,15 @@ PVal構造体について
 	変数が保持する値の操作は、ストレージコアファンクションを介して
 	行なうようにしてください。
 
-	short	autoresize;	// Auto Array Expand Flag
+	unsigned short	support;	// Support Flag
 	short	arraycnt;	// Array Set Count
 	int		offset;		// Array Data Offset
 	int		arraymul;	// Array Multiple Value
 	void	*master;	// Master pointer for data
 
-	以上のフィールドは、ストレージコアファンクション側が任意に
-	利用することができます。主に、可変長配列に関する情報が格納されて
-	います。
+	以上のフィールドは、ストレージコアファンクション側および変数管理機構が
+	利用します。supportには変数のサポートフラグ(HSPVAR_SUPPORT_*)が格納され、
+	その他には可変長配列やマスターデータに関する情報が格納されています。
 
 
 ストレージコアファンクション(HspVarProc)について
@@ -2177,8 +2324,8 @@ PVal構造体について
 
 	//		システム参照・型変換用
 	//
-	void *(*Cnv)( void *buffer, int flag );
-	void *(*CnvCustom)( void *buffer, int flag );
+	void *(*Cnv)( const void *buffer, int flag );
+	void *(*CnvCustom)( const void *buffer, int flag );
 	PDAT *(*GetPtr)( PVal *pval );
 
 	void *(*ArrayObjectRead)( PVal *pval, int *mptype );// 配列要素の指定 (連想配列/読み出し)
@@ -2186,10 +2333,11 @@ PVal構造体について
 	void (*ObjectWrite)( PVal *pval, void *data, int type );	// HSPVAR_SUPPORT_NOCONVERT指定時の代入
 	void (*ObjectMethod)( PVal *pval );							// 変数に対するメソッドの指定
 
-	void (*Alloc)( PVal *pval, PVal *pval2 );		// 変数メモリを確保する
+	void (*Alloc)( PVal *pval, const PVal *pval2 );		// 変数メモリを確保する
 	void (*Free)( PVal *pval );						// 変数メモリを解放する
 
-	int (*GetSize)( void *pdat );					// 要素が使用するメモリサイズを返す(可変長のため)
+	int (*GetSize)( const PDAT *pdat );			// 要素が使用するメモリサイズを返す(可変長のため)
+	int (*GetUsing)( const PDAT *pdat );			// 要素が使用中であるかを返す(varuse関数用)
 
 	//		変数バッファ(バイナリ)のポインタとサイズを返す
 	//		(要素が可変長(str)の場合は該当する１配列バイナリのみ)
@@ -2204,29 +2352,29 @@ PVal構造体について
 
 	//		代入用関数(型の一致が保障されます)
 	//
-	void (*Set)( PVal *pval, PDAT *pdat, void *in );
+	void (*Set)( PVal *pval, PDAT *pdat, const void *in );
 
 	//		演算用関数(型の一致が保障されます)
 	//
-	void (*AddI)( PDAT *pval, void *val );
-	void (*SubI)( PDAT *pval, void *val );
-	void (*MulI)( PDAT *pval, void *val );
-	void (*DivI)( PDAT *pval, void *val );
-	void (*ModI)( PDAT *pval, void *val );
+	void (*AddI)( PDAT *pval, const void *val );
+	void (*SubI)( PDAT *pval, const void *val );
+	void (*MulI)( PDAT *pval, const void *val );
+	void (*DivI)( PDAT *pval, const void *val );
+	void (*ModI)( PDAT *pval, const void *val );
 
-	void (*AndI)( PDAT *pval, void *val );
-	void (*OrI)( PDAT *pval, void *val );
-	void (*XorI)( PDAT *pval, void *val );
+	void (*AndI)( PDAT *pval, const void *val );
+	void (*OrI)( PDAT *pval, const void *val );
+	void (*XorI)( PDAT *pval, const void *val );
 
-	void (*EqI)( PDAT *pval, void *val );
-	void (*NeI)( PDAT *pval, void *val );
-	void (*GtI)( PDAT *pval, void *val );
-	void (*LtI)( PDAT *pval, void *val );
-	void (*GtEqI)( PDAT *pval, void *val );
-	void (*LtEqI)( PDAT *pval, void *val );
+	void (*EqI)( PDAT *pval, const void *val );
+	void (*NeI)( PDAT *pval, const void *val );
+	void (*GtI)( PDAT *pval, const void *val );
+	void (*LtI)( PDAT *pval, const void *val );
+	void (*GtEqI)( PDAT *pval, const void *val );
+	void (*LtEqI)( PDAT *pval, const void *val );
 
-	void (*RrI)( PDAT *pval, void *val );
-	void (*LrI)( PDAT *pval, void *val );
+	void (*RrI)( PDAT *pval, const void *val );
+	void (*LrI)( PDAT *pval, const void *val );
 	} HspVarProc;
 
 
@@ -2258,7 +2406,13 @@ PVal構造体について
 	HSPVAR_SUPPORT_FLEXARRAY	// 可変長配列サポート
 	HSPVAR_SUPPORT_ARRAYOBJ		// 連想配列サポート
 	HSPVAR_SUPPORT_FLEXSIZE		// 要素ごとのデータが可変長
-	HSPVAR_SUPPORT_CLONE		// クローン動作
+	HSPVAR_SUPPORT_NOCONVERT	// 代入時の型変換を無効にする
+	HSPVAR_SUPPORT_VARUSE		// varuse関数のチェックを有効にする
+	HSPVAR_SUPPORT_TEMPVAR		// テンポラリ変数として使用する
+	HSPVAR_SUPPORT_FIXEDTYPE	// (debug)型固定変数
+	HSPVAR_SUPPORT_FIXEDVALUE	// (debug)値固定変数
+	HSPVAR_SUPPORT_SETNOTICE	// (debug)代入時に通知
+	HSPVAR_SUPPORT_ARRAYNOTICE	// (debug)代入時に通知(すべての配列)
 	HSPVAR_SUPPORT_USER1		// ユーザーフラグ1
 	HSPVAR_SUPPORT_USER2		// ユーザーフラグ2
 
@@ -2304,23 +2458,23 @@ PVal構造体について
 	されるものです。それぞれの型に固有の実行機構を用意することができます。
 
 
-	void *(*Cnv)( void *buffer, int flag );
+	void *(*Cnv)( const void *buffer, int flag );
 
 	flagでリクエストされた型から、自分の型への変換を行なうための
 	関数になります。flagでリクエストされるのは、組み込み型となる
-	HSPVAR_FLAG_INT、HSPVAR_FLAG_DOUBLE、HSPVAR_FLAG_STRだけで
-	それ以外はHSPVAR_ERROR_TYPEMISSのエラーを発生させて構いません。
+	HSPVAR_FLAG_INT、HSPVAR_FLAG_INT64、HSPVAR_FLAG_DOUBLE、HSPVAR_FLAG_STR
+	などで、対応しない型はHSPVAR_ERROR_TYPEMISSのエラーを発生させて構いません。
 	bufferは、リクエストされた型を持つデータのポインタとなります。
 	これを変換したものを、返値として戻す必要があります。
 	bufferの内容は、変更しないでください。
 
 
-	void *(*CnvCustom)( void *buffer, int flag );
+	void *(*CnvCustom)( const void *buffer, int flag );
 
 	自分の型からflagでリクエストされた型への変換を行なうための
 	関数になります。flagでリクエストされるのは、組み込み型となる
-	HSPVAR_FLAG_INT、HSPVAR_FLAG_DOUBLE、HSPVAR_FLAG_STRだけで
-	それ以外はHSPVAR_ERROR_TYPEMISSのエラーを発生させて構いません。
+	HSPVAR_FLAG_INT、HSPVAR_FLAG_INT64、HSPVAR_FLAG_DOUBLE、HSPVAR_FLAG_STR
+	などで、対応しない型はHSPVAR_ERROR_TYPEMISSのエラーを発生させて構いません。
 	bufferは、リクエストされた型を持つデータのポインタとなります。
 	これを変換したものを、返値として戻す必要があります。
 	bufferの内容は、変更しないでください。
@@ -2328,12 +2482,7 @@ PVal構造体について
 	行なおうとした時に型変換のために呼び出されます。
 
 
-	void (*Copy)( void *in, void *out );
-
-	型のサイズに合わせてinの内容をoutにコピーします。
-
-
-	void (*Alloc)( PVal *pval, PVal *pval2 );		// 変数メモリを確保する
+	void (*Alloc)( PVal *pval, const PVal *pval2 );		// 変数メモリを確保する
 
 	pval変数が必要とするサイズを確保し初期化を行ないます。
 	pval2がNULLの場合は、新規データになります。
@@ -2355,12 +2504,19 @@ PVal構造体について
 	多くの場合、HSP3コアが自動的に呼び出しを行ないます。
 
 
-	int (*GetSize)( void *pdat );	// 要素が使用するメモリサイズを返す(可変長のため)
+	int (*GetSize)( const PDAT *pdat );	// 要素が使用するメモリサイズを返す(可変長のため)
 
 	pdatが示す内容のサイズ(バイト数)を返します。
 	この関数は、１要素のデータサイズが可変長(basesizeが-1)の時に
 	呼び出されます。通常は、basesizeと同じサイズを戻しておいて
 	下さい。
+
+
+	int (*GetUsing)( const PDAT *pdat );	// 要素が使用中であるかを返す(varuse関数用)
+
+	HSPVAR_SUPPORT_VARUSEフラグが設定されている型に対して、varuse関数から
+	呼び出されます。pdatが示す要素が使用中であれば1(非0)、未使用であれば
+	0を返します。
 
 
 	void *(*GetBlockSize)( PVal *pval, PDAT *pdat, int *size );
@@ -2377,26 +2533,26 @@ PVal構造体について
 	要素が可変長(str等)の場合にブロックサイズを強制的に確保する際に
 	使用されます。通常、固定長の場合は何もしなくて構いません。
 
-	void (*Set)( PVal *pval, PDAT *pdat, void *in );	// 代入
-	void (*AddI)( PDAT *pdat, void *val );	// 演算子 +
-	void (*SubI)( PDAT *pdat, void *val );	// 演算子 -
-	void (*MulI)( PDAT *pdat, void *val );	// 演算子 *
-	void (*DivI)( PDAT *pdat, void *val );	// 演算子 /
-	void (*ModI)( PDAT *pdat, void *val );	// 演算子 ¥
+	void (*Set)( PVal *pval, PDAT *pdat, const void *in );	// 代入
+	void (*AddI)( PDAT *pdat, const void *val );	// 演算子 +
+	void (*SubI)( PDAT *pdat, const void *val );	// 演算子 -
+	void (*MulI)( PDAT *pdat, const void *val );	// 演算子 *
+	void (*DivI)( PDAT *pdat, const void *val );	// 演算子 /
+	void (*ModI)( PDAT *pdat, const void *val );	// 演算子 ¥
 
-	void (*AndI)( PDAT *pdat, void *val );	// 演算子 &
-	void (*OrI)( PDAT *pdat, void *val );	// 演算子 |
-	void (*XorI)( PDAT *pdat, void *val );	// 演算子 ^
+	void (*AndI)( PDAT *pdat, const void *val );	// 演算子 &
+	void (*OrI)( PDAT *pdat, const void *val );	// 演算子 |
+	void (*XorI)( PDAT *pdat, const void *val );	// 演算子 ^
 
-	void (*EqI)( PDAT *pdat, void *val );	// 演算子 =
-	void (*NeI)( PDAT *pdat, void *val );	// 演算子 !=
-	void (*GtI)( PDAT *pdat, void *val );	// 演算子 <
-	void (*LtI)( PDAT *pdat, void *val );	// 演算子 >
-	void (*GtEqI)( PDAT *pdat, void *val );	// 演算子 <=
-	void (*LtEqI)( PDAT *pdat, void *val );	// 演算子 >=
+	void (*EqI)( PDAT *pdat, const void *val );	// 演算子 =
+	void (*NeI)( PDAT *pdat, const void *val );	// 演算子 !=
+	void (*GtI)( PDAT *pdat, const void *val );	// 演算子 >
+	void (*LtI)( PDAT *pdat, const void *val );	// 演算子 <
+	void (*GtEqI)( PDAT *pdat, const void *val );	// 演算子 >=
+	void (*LtEqI)( PDAT *pdat, const void *val );	// 演算子 <=
 
-	void (*RrI)( PDAT *pdat, void *val );	// 演算子 >>
-	void (*LrI)( PDAT *pdat, void *val );	// 演算子 <<
+	void (*RrI)( PDAT *pdat, const void *val );	// 演算子 >>
+	void (*LrI)( PDAT *pdat, const void *val );	// 演算子 <<
 
 	それぞれの演算子に対応した演算用関数です。
 	PDATで渡されるデータは、自分との型の一致が保障されます。
@@ -2443,9 +2599,17 @@ HSPヘッダ情報について
 	int		max_finfo2;			// size of FuncInfo2(2.5)
 
 	int		pt_hpidat;			// ptr to HPIDAT(3.0)
-	int		max_hpi;			// size of HPIDAT(3.0)
+	short	max_hpi;			// size of HPIDAT(3.0)
+	short	max_varhpi;			// Num of Vartype Plugins(3.0)
 	int		bootoption;			// bootup options
 	int		runtime;			// ptr to runtime name
+
+	//		HSP3.5 extra header structure
+	//
+	int		pt_sr;				// ptr to Runtime Option Segment
+	int		max_sr;				// size of Runtime Option Segment
+	int		pt_exopt;			// Extra Option Segment (3.6)
+	int		max_exopt;			// size of Extra Option Segment (3.6)
 
 	} HSPHED;
 
@@ -2504,8 +2668,9 @@ BMSCR構造体のlogfontメンバについて
 	logfontは選択された論理フォントの構造体が格納されます。
 	HSP3.6以前はLOGFONT構造体が定義されていましたが、HSP3.6以降はポインタに変更されています。
 	プラグインでこの項目を操作することはほとんどないと思われますが、該当する場合は注意してください。
-	HSP3.6以降でも、パディング領域を入れているため従来の構造体からサイズ自体に変更はないので、
-	この変更により、他のメンバが影響を受けることはありません。
+	HSP3.6以降でも、32bit ANSI版ではパディング領域(int logopt[14])を入れているため
+	従来のLOGFONTA構造体(60byte)からサイズ自体に変更はありませんが、64bit版や
+	Unicode版(LOGFONTW)ではポインタサイズや構造体サイズが異なる点に注意してください。
 
 
 関数を作成する上での注意点

@@ -1,6 +1,6 @@
 ------------------------------------------------------------------------------
-HSP3データフォーマット資料 v0.2                     HSP : Hot Soup Processor
-ホットスーププロセッサ                     copyright 2011 (c) onion software
+HSP3データフォーマット資料 v0.3                     HSP : Hot Soup Processor
+ホットスーププロセッサ                copyright 2011-2026 (c) onion software
 ------------------------------------------------------------------------------
 
 ・はじめに
@@ -88,6 +88,8 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 		│  Func Info2(FINFO2)  │
 		├───────────┤
 		│    HPI Info(HPIBUF)  │
+		├───────────┤
+		│  Extra Option(EXOPT) │
 		└───────────┘
 
 	それぞれのデータ構造の内容は、以下の通りです。
@@ -136,6 +138,13 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	int		bootoption;			// bootup options
 	int		runtime;			// ptr to runtime name
 
+	//		HSP3.5 extra header structure
+	//
+	int		pt_sr;				// ptr to Runtime Option Segment
+	int		max_sr;				// size of Runtime Option Segment
+	int		pt_exopt;			// Extra Option Segment (3.6)
+	int		max_exopt;			// size of Extra Option Segment (3.6)
+
 	} HSPHED;
 
 	「ptr to〜」が示しているのは、実際にデータが存在するファイル先頭からの
@@ -144,12 +153,23 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 
 	magic code1〜4は、「HSP3」の文字列コードが入ります。
 	versionは、コードジェネレーターのバージョンが入ります。
-	(3.1の場合は、0x0301となります。)
+	(現行のコードジェネレーターでは 0x0360 が出力されます。
+	古い3.1等では 0x0301 でした。)
 
 	bootoptionは、以下のフラグが格納されます。
 
-	#define HSPHED_BOOTOPT_DEBUGWIN 1	// 起動時デバッグウインドゥ表示
-	#define HSPHED_BOOTOPT_RUNTIME 0x1000	// 動的ランタイムを有効にする
+	#define HSPHED_BOOTOPT_DEBUGWIN 1		// 起動時デバッグウインドゥ表示
+	#define HSPHED_BOOTOPT_WINHIDE 2		// 起動時ウインドゥ非表示
+	#define HSPHED_BOOTOPT_DIRSAVE 4		// 起動時カレントディレクトリ変更なし
+	#define HSPHED_BOOTOPT_SAVER 0x100		// スクリーンセーバー
+	#define HSPHED_BOOTOPT_RUNTIME 0x1000		// 動的ランタイムを有効にする
+	#define HSPHED_BOOTOPT_NOMMTIMER 0x2000		// マルチメディアタイマーを無効にする
+	#define HSPHED_BOOTOPT_NOGDIP 0x4000		// GDI+による描画を無効にする
+	#define HSPHED_BOOTOPT_FLOAT32 0x8000		// 実数を32bit floatとして処理する
+	#define HSPHED_BOOTOPT_ORGRND 0x10000		// 標準の乱数発生を使用する
+	#define HSPHED_BOOTOPT_UTF8 0x20000		// UTF8ランタイムを使用する(コード識別用)
+	#define HSPHED_BOOTOPT_HSP64 0x40000		// 64bitランタイムを使用する(コード識別用)
+	#define HSPHED_BOOTOPT_IORESUME 0x80000		// ファイルI/Oエラーを無視して処理を続行する
 
 	動的ランタイム指定時は、runtimeにランタイム名(ファイル名)のデータ
 	ブロックの位置(ファイル先頭からのオフセット)が格納されます。
@@ -169,7 +189,8 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 
 	・Object Temp(OT)
 
-		ラベルIDに対応したCS上のオフセット値が格納されています。
+		ラベルIDに対応したCS上の位置(16bit/unsigned short単位のインデックス)が
+		int型の配列として格納されています。
 
 	・Debug Info(DINFO)
 
@@ -199,11 +220,21 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 			short	option;
 			int	libname;	// lib name index (DS)
 			int	funcname;	// function name index (DS)
-			void	*libptr;	// lib handle
+			void	*libptr;	// lib handle (64bit環境でのファイル形式では int p_libptr)
 		} HPIDAT;
+
+		flagには以下の値が格納されます。
+
+		#define HPIDAT_FLAG_TYPEFUNC 0
+		#define HPIDAT_FLAG_SELFFUNC -1
+		#define HPIDAT_FLAG_VARFUNC 1
+		#define HPIDAT_FLAG_DLLFUNC 2
 
 		libnameとfuncnameは、DLL名、初期化関数名を示すDSオフセット値になります。
 		libptrは、ランタイム実行時に書き込むための予約領域です。
+		(64bit環境(PTR64BIT)では、axファイル上のHPIDATは32bit固定の int p_libptr とし、
+		ランタイム読み込み時に void *libptr を持つ MEM_HPIDAT 構造体へ展開されます。
+		LINFOのLIBDAT/HED_LIBDATやFINFOのSTRUCTDAT/HED_STRUCTDATも同様です。)
 		HPIDAT構造体は、あくまでもHSP3拡張プラグインのための情報で、
 		HSP2.x互換のプラグインは外部DLL呼び出し扱いとなり、ここには
 		含まれていません。
@@ -211,6 +242,20 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	・Option Info(OPTBUF)
 
 		コンパイル時に指定されたランタイムなどのオプション情報が格納されています。
+		HSP3.5以降のヘッダでは pt_sr / max_sr で位置とサイズが示されます。
+
+	・Extra Option(EXOPT)
+
+		HSP3.6以降で追加された拡張オプションセグメントです(pt_exopt / max_exopt)。
+		int型のタグヘッダ「(tag & 0xffff) | (bodysize << 16)」に続いて
+		bodysizeバイトのデータ本体が並び、HSPHED_EXOPTION_TAG_NONE(0)で終端されます。
+
+		#define HSPHED_EXOPTION_TAG_NONE 0	// 終端
+		#define HSPHED_EXOPTION_TAG_DSINDEX 1	// 文字列テーブルインデックス(strexchange用)
+		#define HSPHED_EXOPTION_TAG_VARFIX 2	// 型固定変数情報(変数ID, 固定型ID)
+		#define HSPHED_EXOPTION_TAG_SIZEX 3	// (予約)
+		#define HSPHED_EXOPTION_TAG_SIZEY 4	// (予約)
+		#define HSPHED_EXOPTION_TAG_SYSREQ 5	// (予約)
 
 
 ・hsp3中間コードフォーマット
@@ -251,7 +296,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	Code値が、0x0000〜0xffff(符号なし)までの場合は、サイズ削減のために
 	32bitcode形式で格納されます。
 	Code値が、0x10000以上の場合は、48bit形式で32bitフルに格納されます。
-	48bit形式の場合は、最初の16bitにあるbit15(0x8000)がONになります。
+	48bit形式の場合は、最初の16bitにあるbit15(0x8000、EXFLG_3マクロ)がONになります。
 
 	Type値は、格納されるコードの種類を特定します。
 
@@ -264,7 +309,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	      4  | TYPE_INUM      | 整数値(code=値)
 	      5  | TYPE_STRUCT    | モジュール変数・構造体(code=minfoID)
 	      6  | TYPE_XLABEL    | 未使用
-	      7  | TYPE_LABEL     | ラベル名(code=OTオフセット)
+	      7  | TYPE_LABEL     | ラベル名(code=OTインデックス)
 	      8  | TYPE_INTCMD    | HSP内部(コア)命令(code=コマンドID)
 	      9  | TYPE_EXTCMD    | HSP拡張(機種依存)命令(code=コマンドID)
 	     10  | TYPE_EXTSYSVAR | HSP拡張(機種依存)システム変数(code=コマンドID)
@@ -284,8 +329,13 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	Ex0値は、パラメーターが演算や変数を含まない単一の値であることを示す
 	フラグとして使用されます(HSP3.3以降で追加)。
 
-	TYPE_USERDEFタイプ以降は、プラグインによって拡張された命令などで使用
-	されていきます。(タイプ値の最大は、0x1fffになります)
+	TYPE_USERDEF(18)〜99はランタイム固有のビルトイン拡張(HSP3Dish拡張など)に
+	使用され、#regcmdで登録される外部プラグインのタイプ値はHSP3_TYPE_PLUGIN(100)
+	以降から順に割り当てられます。(タイプ値の最大は12bitの 0xfff = 4095 になります)
+
+	なお、HSP3.8で追加された64bit整数リテラル(123L等)は、axファイルの互換性を
+	維持するため、コンパイル時に TYPE_INTFUNC 0x200 (int64("...")) の呼び出しに
+	展開されます。
 
 	HSPに標準で設定されている予約キーワードのtypeとコードは以下の通りです。
 	(コードジェネレーターのhspcmd.cppから抜粋)
@@ -339,8 +389,10 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	"$01b 15 assert",				// (ver3.0)
 	"$01c 15 logmes",				// (ver3.0)
 	"$01d 15 newlab",				// (ver3.2)
-	"$01e 15 resume",				// (ver3.2)
-	"$01f 15 yield",				// (ver3.2)
+	"$01e 15 varprop",				// (ver3.7)
+//	"$01e 15 resume",				// (ver3.2)(cancelled)
+//	"$01f 15 yield",				// (ver3.2)(cancelled)
+	"$020 15 strexchange",			// (ver3.6)
 
 //	"$015 15 logmode",				// (ver2.55)
 //	"$016 15 logmes",				// (ver2.55)
@@ -388,7 +440,13 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	"$027 8 randomize",				// (changed on ver3.0)
 	"$028 8 noteunsel",				// (changed on ver3.0)
 	"$029 8 noteget",				// (changed on ver2.55)
-	"$02a 8 split",					// (ver3.2)
+	"$02a 8 split",					// (3.2)
+	"$02b 8 strrep",				// (3.4)
+	"$02c 8 setease",				// (3.4)
+	"$02d 8 sortval",				// (3.5)
+	"$02e 8 sortstr",				// (3.5)
+	"$02f 8 sortnote",				// (3.5)
+	"$030 8 sortget",				// (3.5)
 
 	//	enhanced command (ver2.2)
 
@@ -471,6 +529,30 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	"$03d 9 celdiv",				// (ver3.2)
 	"$03e 9 celput",				// (ver3.2)
 
+	"$03f 9 gfilter",				// (ver3.5)
+	"$040 9 setreq",				// (ver3.5)
+	"$041 9 getreq",				// (ver3.5)
+	"$042 9 mmvol",					// (ver3.5)
+	"$043 9 mmpan",					// (ver3.5)
+	"$044 9 mmstat",				// (ver3.5)
+	"$045 9 mtlist",				// (ver3.5)
+	"$046 9 mtinfo",				// (ver3.5)
+	"$047 9 devinfo",				// (ver3.5)
+	"$048 9 devinfoi",				// (ver3.5)
+	"$049 9 devprm",				// (ver3.5)
+	"$04a 9 devcontrol",			// (ver3.5)
+	"$04b 9 httpload",				// (ver3.5)
+	"$04c 9 httpinfo",				// (ver3.5)
+	"$05d 9 gmulcolor",				// (ver3.5)
+	"$05e 9 setcls",				// (ver3.5)
+	"$05f 9 celputm",				// (ver3.5)
+
+	"$05c 9 celbitmap",				// (ver3.6)
+	"$04d 9 objcolor",				// (ver3.6)
+	"$04e 9 rgbcolor",				// (ver3.6)
+	"$04f 9 viewcalc",				// (ver3.6)
+	"$050 9 layerobj",				// (ver3.6)
+
 	//	enhanced command (ver3.0)
 
 	"$000 17 newcom",
@@ -485,11 +567,13 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	"$009 17 comevarg",
 	"$00a 17 sarrayconv",
 	//"$00b 17 variantref",
+	"$00c 17 cnvstoa",				// (ver3.5)
 
 	"$100 17 callfunc",
 	"$101 17 cnvwtos",
 	"$102 17 comevdisp",
 	"$103 17 libptr",
+	"$104 17 cnvatos",				// (ver3.5)
 
 	//	3.0 system vals
 
@@ -527,6 +611,9 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	"$00f 13 instr",
 	"$010 13 abs",						// (3.0)
 	"$011 13 limit",					// (3.0)
+	"$012 13 getease",					// (3.4)
+	"$013 13 notefind",					// (3.5)
+	"$014 13 varsize",					// (3.5)
 
 	//	3.0 string function
 	"$100 13 str",
@@ -547,6 +634,10 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	"$188 13 logf",
 	"$189 13 limitf",
 	"$18a 13 powf",						// (3.3)
+	"$18b 13 geteasef",					// (3.4)
+
+	// 3.8 function
+	"$200 13 int64",					// (3.8)
 
 	//	3.0 external sysvar,function
 
@@ -593,10 +684,10 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	      7     CALCCODE_XOR    排他的論理和(^)
 	      8     CALCCODE_EQ     同一比較(=)
 	      9     CALCCODE_NE     非同一比較(!)
-	     10     CALCCODE_GT     より大きい(<)
-	     11     CALCCODE_LT     より小さい(>)
-	     12     CALCCODE_GTEQ   以上(<=)
-	     13     CALCCODE_LTEQ   以下(>=)
+	     10     CALCCODE_GT     より大きい(>)
+	     11     CALCCODE_LT     より小さい(<)
+	     12     CALCCODE_GTEQ   以上(>=)
+	     13     CALCCODE_LTEQ   以下(<=)
 	     14     CALCCODE_RR     ビットシフト右(>>)
 	     15     CALCCODE_LR     ビットシフト左(<<)
 
@@ -623,7 +714,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 
 	行頭(最初の中間コード)に、TYPE_VARのタイプを持つコードが
 	ある場合は、変数代入を示します。
-	変数に続いて、代入演算子がTYPE_VARのタイプを持つパラメーターとして
+	変数に続いて、代入演算子がTYPE_MARKのタイプを持つパラメーターとして
 	指定されます。代入演算子のコードは、パラメーターと同様のマクロ
 	(CALCCODE_*)を利用することが可能です。
 
@@ -634,10 +725,11 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	示しています。
 	このタイプのCode値は、0の場合if命令を、1の場合else命令を示します。
 
-	比較命令の場合に限り、中間コードの直後に16bit長のオフセット値が
+	比較命令の場合に限り、中間コードの直後に16bit符号なしのオフセット値が
 	埋め込まれています。
 	オフセット値は、比較命令が正しくなかった時(if命令以降をスキップする
-	場合)のCS内ジャンプ先が相対値として記録されています。
+	場合)のCS内ジャンプ先が、直後の位置からの相対値(16bit/unsigned short単位)
+	として記録されています。
 
 
 ・Debug Info(DINFO)詳細
@@ -647,17 +739,19 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	ウィンドウ上での表示補助に利用されます。
 	(DINFOのデータは、HSP2.xのデバッグデータの上位互換になっています。)
 	Debug Info(DINFO)は、リリース時(exeファイル作成時)のオブジェクトには
-	含まれない。
+	原則含まれませんが、終端コード(255, 255)は常に出力され、#cmpopt varname 1
+	を指定した場合はリリース時でも変数名情報(253)が出力されます。
 
 	DINFOのデータは、符号なし8bitデータの列が続いています。
 
 	 値      内容
 	--------------------------------------------------------------
-	 255     データ列の終端
+	 255     データ列の終端 / セクション区切り(*3)
 	 254     ソースファイル指定(*1)
 	 253     変数名データ指定(*2)
-	 252     次の16bit値が、次行までのCSオフセット
-	 その他  次行までのCSオフセット値
+	 252     次の16bit値が、次行までのCSオフセット(unsigned short単位)
+	 251     ラベル名・引数名データ指定(*3)
+	 0〜250  次行までのCSオフセット値(unsigned short単位)
 
 	*1
 	  次の24bit値がソースファイル名を示すDSオフセット値となる。
@@ -665,12 +759,22 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	  DSオフセット値が0の場合は行番号のみの指定となる。
 	*2
 	  次の24bit値が変数名へのDSオフセット値となる。
-	  さらに続く16bit値はダミー値として0が格納されている。
+	  さらに続く16bit値には変数IDが格納されている。
 	  このデータは、変数IDの順にDebug Info(DINFO)セグメント内に
 	  連続して設定されている。
+	*3
+	  デバッグビルド時には、変数名データの後に 255 を区切りとして
+	  ラベル名データ(251: 24bit DSオフセット + 16bit OTインデックス)、
+	  さらに 255 を区切りとして引数名データ(251: 24bit DSオフセット + 16bit MINFOインデックス)
+	  が出力され、最後に終端コード(255, 255)が付加される。
 
 
 ・更新履歴
+
+	2026/12/07 ver0.3
+
+		HSP3.8までの現行実装に合わせて改訂(HSPHED/EXOPT、予約キーワード、
+		DINFO、演算子・型説明の誤記修正など)。
 
 	2011/05/12 ver0.2
 
