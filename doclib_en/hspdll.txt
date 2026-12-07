@@ -1,0 +1,2733 @@
+------------------------------------------------------------------------------
+Hot Soup Processor ver3.8                           HSP : Hot Soup Processor
+SDK Specification Guide               copyright 1997-2026 (c) onion software
+------------------------------------------------------------------------------
+
+- Plugin Development Manual
+
+Introduction
+
+	This document contains explanations and reference materials for
+	developing plugins compatible with Hot Soup Processor ver3.0 and later.
+	HSP plugins are an advanced method for extending HSP.
+	Because this is intended for users who want to use HSP in more advanced
+	ways, you do not need to read it if it is unfamiliar to you.
+
+	This document is intended for readers with knowledge of the C or C++
+	language. In addition, knowledge of Windows programming allows you to
+	make deeper use of HSP's resources. Even if you have no knowledge of
+	Windows programming at all, a certain degree of programming is still
+	possible, such as redrawing the screen purely through memory access.
+
+
+HSP Extension Plugin Guidelines
+
+	External programs recognized by HSP to extend its various resources and
+	features are called "HSP Extension Plugins".
+	HSP Extension Plugins can be used either as "DLL programs" loaded from
+	external files, or as "static libraries" statically linked into the
+	runtime.
+
+	There are no particular restrictions on creating "HSP Extension
+	Plugins". Whether you create them for personal use or for distribution
+	or commercial sale, you may operate them without obtaining permission
+	from the HSP author (ONION software).
+
+	However, the HSP author (ONION software) assumes no responsibility for
+	any malfunctions or trouble caused by using "HSP Extension Plugins".
+
+	When distributing an "HSP Extension Plugin", we would appreciate it if
+	you clearly state in the documentation that it is an extension plugin
+	for HSP and include where to obtain HSP itself:
+
+	"HSPTV!"
+	https://hsp.tv/
+
+	or
+
+	"Hot Soup Processor Page"
+	https://www.onionsoft.net/hsp/
+
+	For the file extension of an "HSP Extension Plugin DLL", we recommend
+	using either DLL or HPI. The HPI extension is intended both to
+	distinguish plugins from regular DLLs and to help users whose Windows
+	settings hide the DLL extension.
+
+
+Document Version History
+
+	* HSP ver3.8
+
+	Updated and added structure definitions, constants, event
+	specifications, and typo corrections for HSPEXINFO, HSPCTX, HSPOBJINFO,
+	BMSCR, PVal, HspVarProc, HSPHED, STRUCTDAT, etc., to match the current
+	implementation up to HSP3.8 (including 64-bit, UTF-8, and int64
+	support).
+
+	* HSP ver3.6
+
+	Documented the BMSCR structure members modified in HSP3.6.
+	Added object ID range checks to HspFunc_getobj/HspFunc_setobj in the
+	HSPEXINFO structure.
+
+	* HSP ver3.5
+
+	Added descriptions of parameter retrieval functions code_getns and
+	code_getnds introduced in HSP3.5.
+
+	* HSP ver3.2 beta 4
+
+	Updated BMSCR structure members added in HSP3.2.
+	Also updated header files in the hpi3sample folder.
+
+	* HSP ver3.1 beta 9
+
+	Fixed an incompatibility in HSPCTX member layout introduced in beta 8
+	(updated the HSPCTX structure).
+	If you built HSP3 plugins with beta 8, please rebuild them with beta 9.
+
+	* HSP ver3.1 beta 8
+
+	Added source code for new plugins.
+	Added variable name services (updated the HSPEXINFO structure).
+
+	* HSP ver3.1 beta 7
+
+	Partially changed the directory structure.
+	Included standard plugin source code as sample sources.
+	Included the hpi3type project as a sample for extending variable types.
+	Included a debug build of hsp3.exe that does not catch exception errors
+	(Windows errors).
+	Included the Script Editor SDK.
+
+	* HSP ver3.1 beta 6
+
+	Added multithreaded libraries hsp3dlib_mt.lib and hsp3lib_mt.lib.
+
+	* HSP ver3.1 beta 4
+
+	Updated the HSPEXINFO structure.
+
+	* HSP ver3.0a
+
+	Fixed the behavior of HspFunc_prm_getv in the HSPEXINFO structure so
+	that mpval values can be referenced in an HSP2.61-compatible manner.
+	Added a parameter for the number of variable type extensions to #regcmd.
+
+	* HSP ver3.0 beta 12
+
+	Fixed ObjectWrite so that it is not called when no array subscript is
+	specified.
+
+	* HSP ver3.0 beta 11
+
+	Revised function parameter retrieval specifications.
+	Added PVal identification flag HSPVAR_SUPPORT_TEMPVAR (temporary
+	variable).
+	Added support functions for array variable operations, including
+	HspFunc_dim.
+
+	* HSP ver3.0 beta 9
+
+	Supplemented and corrected parts of the documentation.
+
+	* HSP ver3.0 beta 8
+
+	Updated the HSPEXINFO structure.
+	Note that plugin source code must be rebuilt.
+
+	* HSP ver3.0 beta 7
+
+	Added "About HSP Header Information" and "About Library Information".
+
+	* HSP ver3.0 beta 6
+
+	Changed the directory structure.
+
+	* HSP ver3.0 beta 2
+
+	Changed HSPSDK to be distributed separately from the HSP full set.
+
+	* HSP ver3.0 alpha 12
+
+	Partially updated the HspVarProc structure.
+
+	* HSP ver3.0 alpha 11
+
+	Partially updated the HspVarProc structure.
+	Partially updated the HSPEXINFO structure.
+
+	* HSP ver3.0 alpha 10
+
+	Partially updated the HspVarProc structure.
+	Partially updated the HSPEXINFO structure.
+
+	* HSP ver3.0 alpha 8
+
+	Partially updated the HSPCTX structure.
+
+	* HSP ver3.0 alpha 7
+
+	Renamed code_getv and code_setv to code_getva and code_setva,
+	respectively. Because the values handled have also changed, please
+	update earlier source code accordingly.
+	Partially updated the HspVarProc structure.
+
+	* HSP ver3.0 alpha 5
+
+	Updated parts of the structures.
+	Included an HSP3VarFunction sample.
+
+	* HSP ver3.0 alpha 4
+
+	Included samples and documentation for plugin creation.
+	Not compatible with plugins up to ver2.61.
+	Please note that specifications may change toward the beta release.
+
+
+About Sample Programs
+
+	Sample programs and header files for plugin creation are located in the
+	"hpi3sample" directory.
+	The bundled sample sources include several implementation examples.
+
+
+Requirements for Plugin Development
+
+	When using an HSP Extension Plugin DLL, a Windows DLL (32-bit/64-bit)
+	is dynamically linked (shared libraries / .so are also supported on
+	Linux).
+	When using a static library, it is linked with the HSP runtime to build
+	a runtime with the plugin embedded.
+
+	On the plugin side, Windows APIs and libraries can be used without
+	particular restrictions. Any programming language that can produce a
+	DLL or library can be used.
+	This document primarily targets Microsoft Visual C++ (6.0 or later) as
+	the tool for creating DLLs.
+	Creating DLLs with Borland C++ or C++ Builder is also possible, though
+	some adjustments may be needed for compiling and linking.
+
+
+Differences from Plugins up to Ver2.61
+
+	In HSP3, the definition of a plugin differs slightly from earlier
+	versions.
+	HSP3 has a feature to call external DLLs with arbitrary arguments;
+	simply calling a DLL is distinguished from an extension plugin.
+	An HSP3 plugin is a dedicated DLL that operates in cooperation with the
+	HSP3 system and can access more resources than ordinary external DLL
+	calls.
+	The differences between the two are summarized below:
+
+	- HSP3 Plugin
+
+		Registered via #regcmd and #cmd directives
+		Can create new commands, functions, and variable types
+		Can manipulate variable types and access management info
+		Supports automatic buffer allocation and event capture
+
+	- DLL Call
+
+		Registered via #uselib, #func, and #cfunc directives
+		Can create new commands and functions
+		Can manipulate variable types and access management info
+		Supports automatic buffer allocation and event capture
+
+	By making partial modifications to existing plugin source code, you can
+	make it operate as an HSP3 plugin. We encourage you to release new
+	plugins as HSP3 plugins so you can take full advantage of all features.
+
+
+Compatibility with Ver2.61 Plugins
+
+	Currently, all plugin conventions from HSP2.5 onward are supported, but
+	please note that there are several limitations due to internal
+	specification changes in HSP3.0:
+
+	- In the BMSCR structure, only fields from flag through color can be
+	  referenced.
+	- The PVal structure is compatible with the PVAL2 structure of ver2.5.
+	- The flag field (type ID) and len field (array info) of the PVal
+	  structure cannot be modified from the DLL side.
+	- String array variables cannot be accessed through the PVal structure.
+	- The stmp field of the HSPEXINFO structure uses the same buffer as
+	  refstr.
+
+	Aside from these points, information equivalent to HSP ver2.61 is
+	passed. Please note that HSP2.61-compatible plugins are subject to the
+	following limitation, and compatibility mode does not guarantee that
+	all HSP2.x plugins will work:
+
+	- When assigning a value to a variable from a plugin, automatic buffer
+	  expansion is not performed. (Be careful not to cause buffer
+	  overflows.)
+
+
+HSP3 System Overview
+
+	The code execution part of the HSP3 system is structured into several
+	blocks.
+	HSP3TypeFunction handles execution and value evaluation for each
+	keyword category (type), while HSP3VarFunction manages data for each
+	variable type.
+	Each block can be separated arbitrarily and delegated to plugins
+	(external DLLs).
+
+	HSP3 Core System
+
+	    HSP3 Code Manager
+
+		HSP3TypeFunction (Built-in commands)
+		HSP3TypeFunction (Drawing commands)
+		HSP3TypeFunction (Multimedia commands)
+		HSP3TypeFunction (Extension commands)
+		HSP3TypeFunction (Math functions)
+
+	    HSP3 Storage Manager
+
+		HSP3VarFunction (int)
+		HSP3VarFunction (str)
+		HSP3VarFunction (double)
+
+		HSP3VarFunction (unicode) (*option)
+		HSP3VarFunction (variant) (*option)
+		HSP3VarFunction (COM automation) (*option)
+
+
+HSP3 Plugin Overview
+
+	HSP3 plugins can extend the HSP3 system in several ways.
+	Here we explain an overview and methods for extension in three
+	categories.
+
+	* HSP3DLL Function
+
+	Allows you to register new HSP commands as external DLL functions.
+	Inside these functions, you can access various HSP3 system information
+	such as parameters and variables.
+	In most cases, extensions can be implemented using this method.
+	Capabilities that cannot be implemented with HSP3DLL Function include
+	adding functions or system variables, adding new variable types, and
+	other fine-grained system control.
+	To implement such extensions, you need to use HSP3TypeFunction and
+	HSP3VarFunction.
+	For details, see "Extending Commands Using HSP3DLL Function".
+	Most of the extension plugins bundled with HSP3 are created in this
+	format.
+
+	* HSP3TypeFunction
+
+	Extends commands, system variables, and functions.
+	One FunctionType is assigned to each HSP3TypeFunction.
+	Within a single HSP3TypeFunction, you can define keywords assigned sub
+	IDs ranging from 0 to 0xffffffff.
+	When a registered keyword is encountered during HSP execution, the
+	corresponding HSP3TypeFunction is called.
+	An HSP3TypeFunction can register callback functions for initialization,
+	termination, command execution, value evaluation, and HSP event
+	handling.
+	Inside each callback function, you implement the behavior using the
+	sub ID and other information.
+	Up through HSP2, you had to provide one function per keyword (command),
+	but from HSP3 onward, you only need to provide callback functions per
+	HSP3TypeFunction.
+	Think of FunctionType as a number that broadly divides categories.
+	For efficiency, it is recommended to assign separate FunctionTypes for
+	system variables, functions, and commands.
+	External plugins registered with #regcmd are assigned FunctionType
+	values sequentially starting from HSP3_TYPE_PLUGIN (100) (values 18-99
+	are reserved for built-in extensions).
+	Because the type field in intermediate code is 12 bits (0xfff),
+	FunctionTypes can be registered up to 4095.
+
+	* HSP3VarFunction
+
+	Extends the data types stored in variables.
+	One VarType is assigned to each HSP3VarFunction.
+	Each HSP3VarFunction must handle memory management for storing values,
+	various operations, type conversions, array management, etc.
+	Note that VarType is a separate value from FunctionType.
+	The standard built-in types -- integer (int), real (double), and string
+	(string) -- are implemented with the same mechanism. Source code for
+	the standard types is provided as a sample.
+
+
+Extending Commands Using HSP3DLL Function
+
+	HSP3.0 provides a convenient way to extend commands by calling external
+	DLLs freely. While this also serves to call Win32 APIs and HSP2.5+
+	plugins, it can likewise be used to provide HSP3 extensions.
+	A DLL call can be defined and executed as follows:
+
+		Example:
+		#uselib "a.dll"			; Use "a.dll"
+		#func newfunc newfunc pexinfo	; Register the newfunc command
+		newfunc	1,2,3			; Execute the new command
+
+	In the example above, the function exported as "newfunc" from "a.dll"
+	is registered as the newfunc command and then invoked.
+	On the callee side, the newfunc function can retrieve parameters
+	directly and perform arbitrary processing as follows:
+
+	#define EXPORT extern "C" __declspec (dllexport)	// For VC++
+
+	EXPORT BOOL WINAPI newfunc( HSPEXINFO *hei )
+	{
+		int p1,p2,p3;
+		p1 = hei->HspFunc_prm_getdi(0);	// Parameter 1: integer
+		p2 = hei->HspFunc_prm_getdi(0);	// Parameter 2: integer
+		p3 = hei->HspFunc_prm_getdi(0);	// Parameter 3: integer
+		return 0;
+	}
+
+	This method corresponds to the $202 plugin convention in HSP2.61.
+	Since all functions and information in the HSPEXINFO structure are
+	available, consider this as an easy way to add new commands.
+	However, this method is strictly for extending commands. If you need to
+	add functions, system variables, or variable types, or perform finer
+	system control, you must extend via HSP3TypeFunction and
+	HSP3VarFunction as described below.
+
+
+About Type IDs
+
+	HSP3 uses type IDs to distinguish between different types such as
+	numbers and strings.
+	The standard IDs used for types of values stored in variables are as
+	follows:
+
+		#define HSPVAR_FLAG_NONE 0	// Undefined
+		#define HSPVAR_FLAG_LABEL 1	// Label type (label)
+		#define HSPVAR_FLAG_STR 2	// String (str)
+		#define HSPVAR_FLAG_DOUBLE 3	// 64-bit real (double)
+		#define HSPVAR_FLAG_INT 4	// 32-bit integer (int)
+		#define HSPVAR_FLAG_STRUCT 5	// Module variable (struct)
+		#define HSPVAR_FLAG_COMSTRUCT 6	// COM object (comobj)
+		// 7 is reserved for VARIANT type (HSPVAR_FLAG_VARIANT)
+		#define HSPVAR_FLAG_INT64 8	// 64-bit integer (int64)
+		#define HSPVAR_FLAG_USERDEF 9	// Starting ID for extended types
+
+	Values from HSPVAR_FLAG_USERDEF (9) onward are treated as extended
+	VarTypes.
+	Parameters and data used by plugins can handle these values in a
+	standard way. You can also specify the above types as the return type
+	of plugin functions.
+	Strings are stored in C format (8-bit character sequence terminated by
+	0). Note that the standard Windows version stores Japanese text in
+	Shift_JIS, whereas Unicode builds (hsp3utf, etc.) and Linux or other
+	HSPUTF8-enabled runtimes store strings in UTF-8.
+
+	In addition to variable data types, type IDs are also used to identify
+	HSP3TypeFunction codes (also called FunctionTypes):
+
+		#define TYPE_INTCMD 8		// Built-in commands
+		#define TYPE_EXTCMD 9		// Built-in GUI commands
+		#define TYPE_EXTSYSVAR 10	// Built-in GUI system variables
+		#define TYPE_CMPCMD 11		// Built-in commands (if/else)
+		#define TYPE_MODCMD 12		// Module commands
+		#define TYPE_INTFUNC 13		// Built-in functions
+		#define TYPE_SYSVAR 14		// Built-in system variables
+		#define TYPE_PROGCMD 15		// Built-in commands (program control)
+		#define TYPE_DLLFUNC 16		// External DLL commands/functions
+		#define TYPE_DLLCTRL 17		// Extended DLL control commands
+		#define TYPE_USERDEF 18		// Starting ID for built-in extensions / user-defined
+
+	TYPE_USERDEF (18) through 99 are used by built-in extensions and
+	similar features, and external plugins registered via #regcmd are
+	assigned values from HSP3_TYPE_PLUGIN (100) onward.
+	You rarely need to be concerned with these type IDs inside a plugin.
+	By replacing built-in type IDs or defining keywords, it is possible to
+	replace built-in commands themselves or alter keywords.
+	In the command-prompt version of HSP (console mode), the built-in GUI
+	types are disabled.
+
+
+Initializing HSP3TypeFunction
+
+	HSP3TypeFunction plugins are called using the C function calling
+	convention (stdcall).
+	To load a plugin as a DLL, write the following preprocessor directive
+	in the HSP source:
+
+	#regcmd "init_func_name","DLL_filename",num_vartype_extensions
+
+	This causes the initialization function in the specified DLL file to be
+	called when the HSP runtime starts.
+	The initialization function name must exactly match the name exported
+	by the DLL. When exported with stdcall in 32-bit VC++, "_" is prepended
+	and "@4" is appended, so include those decorations in the name.
+	(In 64-bit (x64) builds, name decoration is not added. Also, DLLs built
+	with compilers other than VC++ may have different export naming rules;
+	refer to your compiler's documentation for details.)
+	The num_vartype_extensions parameter is specified when extending
+	HSP3VarFunction. If you are only extending HSP3TypeFunction, you may
+	specify 0 or omit it. If you are extending HSP3VarFunction, you must
+	specify the number of variable types being added.
+
+	In the bundled sample, the function "hsp3cmdinit" in "hpi3sample.dll"
+	is registered as follows:
+
+		Example:
+		#regcmd "_hsp3cmdinit@4","hpi3sample.dll"
+
+	The initialization function receives the following parameter.
+	(The EXPORT macro is specific to VC++. In other environments, add the
+	appropriate export specification.)
+
+	EXPORT void WINAPI hsp3cmdinit( HSP3TYPEINFO *info )
+	{
+	//		Plugin initialization (registers execution/termination callbacks)
+	//
+	hsp3sdk_init( info );			// Initialize SDK (must be called first)
+	info->cmdfunc = cmdfunc;		// Register command execution function (cmdfunc)
+	info->reffunc = reffunc;		// Register reference function (reffunc)
+	info->termfunc = termfunc;		// Register termination function (termfunc)
+	}
+
+	In the initialization function, plugin features are enabled by setting
+	appropriate callbacks in the provided HSP3TYPEINFO structure.
+	The HSP3TYPEINFO structure is defined as follows:
+
+	typedef struct {
+		//	Per-type information
+		//	(Fields marked with * are set by the parent application)
+		//
+		short type;							// *Type ID
+		short option;						// *Option info
+		HSPCTX *hspctx;						// *Pointer to HSP Context structure
+		HSPEXINFO *hspexinfo;				// *Pointer to HSPEXINFO structure
+
+		//	Function callbacks
+		//
+		int (* cmdfunc) (int);				// Command execution callback
+		void *(* reffunc) (int *,int);		// Reference evaluation callback
+		int (* termfunc) (int);				// Termination callback
+
+		//	Event callback functions
+		//
+		int (* msgfunc) (int, HSPPTRINT, HSPPTRINT);			// Window message callback (unused in current runtime)
+		int (* eventfunc) (int, HSPPTRINT, HSPPTRINT, void *);		// HSP event callback
+
+	} HSP3TYPEINFO;
+
+	hsp3sdk_init is included in "hsp3plugin.cpp", which provides helper
+	functions for plugin development. When using hsp3plugin.cpp, be sure to
+	call hsp3sdk_init first.
+	Next, assign your command function (cmdfunc), reference function
+	(reffunc), and termination function (termfunc) to the structure.
+	(You do not need to assign any callbacks you do not use.)
+	If needed, you can also register an event callback function (eventfunc)
+	and set info->option accordingly. For details, see the section on event
+	callback functions.
+	The termination function (termfunc) is called when the HSP runtime
+	exits. Be sure to release all resources allocated by the plugin during
+	termination.
+
+	This completes initialization.
+	From then on, whenever a registered keyword is encountered at runtime,
+	the registered callback will be invoked.
+	Keywords are registered in the script as follows:
+
+	#cmd new_keyword sub_id
+
+	#cmd must always be written after #regcmd.
+	Here is an example from the sample:
+
+		Example:
+		#cmd newcmd $000
+		#cmd newcmd2 $001
+		#cmd newcmd3 $002
+
+	In the example above, "newcmd" is registered with sub ID 0, "newcmd2"
+	with sub ID 1, and "newcmd3" with sub ID 2.
+
+	cmdfunc (command execution callback) handles execution when a
+	registered keyword is invoked as an HSP command.
+	The simplest form of cmdfunc is as follows:
+
+	static int cmdfunc( int cmd )
+	{
+		//		Execution handler (called when a command executes)
+		//
+		code_next();							// Fetch next code (always required first)
+
+		switch( cmd ) {							// Branch by subcommand
+
+		case 0x00:								// newcmd
+			:
+			Processing for sub ID 0
+			:
+			break;
+
+		default:
+			puterror( HSPERR_UNSUPPORTED_FUNCTION );
+		}
+		return RUNMODE_RUN;
+	}
+
+	The sub ID is passed as an argument to cmdfunc.
+	The standard approach is to dispatch using a switch statement.
+	The return value can be chosen from the following:
+
+		RUNMODE_RUN	// Continue execution
+		RUNMODE_WAIT	// Perform wait
+		RUNMODE_AWAIT	// Perform await
+		RUNMODE_STOP	// Stop execution
+		RUNMODE_END	// End execution
+
+	reffunc (reference evaluation callback) handles execution when a
+	registered keyword appears as part of an expression in an HSP
+	parameter.
+	It receives the sub ID and must return a value as its result.
+	Using reffunc, you can implement either system variables or functions.
+	Returning a value determined solely by the sub ID implements a system
+	variable, while retrieving parameters enclosed in parentheses and
+	returning a computed result implements a function.
+
+	The simplest form of reffunc (for a system variable) is as follows:
+
+	static int ref_ival;		// Variable storage for return value
+
+	static void *reffunc( int *type_res, int cmd )
+	{
+	//		System variable handler (called when value is referenced)
+	//
+	switch( cmd ) {					// Branch by subcommand
+
+	case 0x00:					// newcmd
+
+		ref_ival = 123;				// Set return value in ref_ival
+		break;
+
+	default:
+		puterror( HSPERR_UNSUPPORTED_FUNCTION );
+	}
+
+	*type_res = HSPVAR_FLAG_INT;			// Specify return type as integer
+	return (void *)&ref_ival;
+	}
+
+	In the example above, sub ID 0 (newcmd) is handled as a system
+	variable. Whenever sub ID 0 is evaluated, it returns 123 as an integer
+	(HSPVAR_FLAG_INT).
+	To handle it as a function, write it as follows:
+
+	static int ref_ival;		// Variable storage for return value
+
+	static void *reffunc( int *type_res, int cmd )
+	{
+	//		Function handler (called when value is referenced)
+	//
+	//			Check whether it starts with '('
+	//
+	if ( *type != TYPE_MARK ) puterror( HSPERR_INVALID_FUNCPARAM );
+	if ( *val != '(' ) puterror( HSPERR_INVALID_FUNCPARAM );
+	code_next();
+
+
+	switch( cmd ) {				// Branch by subcommand
+
+	case 0x00:				// newcmd
+
+		p1 = code_geti();		// Get integer value (no default)
+		ref_ival = p1 * 2;		// Set return value in ref_ival
+		break;
+
+	default:
+		puterror( HSPERR_UNSUPPORTED_FUNCTION );
+	}
+
+	//			Check whether it ends with ')'
+	//
+	if ( *type != TYPE_MARK ) puterror( HSPERR_INVALID_FUNCPARAM );
+	if ( *val != ')' ) puterror( HSPERR_INVALID_FUNCPARAM );
+	code_next();
+
+	*type_res = HSPVAR_FLAG_INT;		// Specify return type as integer
+	return (void *)&ref_ival;
+	}
+
+	The basic flow is the same as the previous example.
+	The differences from a system variable are checking that the next token
+	is an opening parenthesis '(', checking that the end is a closing
+	parenthesis ')', and retrieving parameters in between. Parameter
+	retrieval uses the exact same functions as command execution.
+
+
+Retrieving Parameters
+
+	You can retrieve parameters inside commands and functions.
+	As long as hsp3sdk_init has been called, the following functions can be
+	used to retrieve parameters.
+	If an error occurs, execution is immediately aborted at that point.
+	(In the HSP2 plugin SDK, you had to check for errors after retrieving
+	parameters, but in HSP3 errors are trapped internally via exceptions,
+	so manual checking is not required.)
+
+	int code_getdi( const int defval );
+
+	Retrieves an integer value. If the parameter is omitted, defval is
+	returned as the default value.
+	If a real number (double) or 64-bit integer (int64) is given, it is
+	converted to a 32-bit integer. Any other type results in an error.
+
+	int code_geti( void );
+
+	Same as code_getdi, except there is no default value.
+	If the parameter is omitted, an error occurs.
+
+	int64_t code_getdl( const int64_t defval );
+
+	Added in HSP3.8.
+	Retrieves a 64-bit integer value. If the parameter is omitted, defval
+	is returned as the default value.
+	If a 32-bit integer (int) or real number (double) is given, it is
+	converted to a 64-bit integer. Any other type results in an error.
+
+	int64_t code_getl( void );
+
+	Same as code_getdl, except there is no default value.
+	If the parameter is omitted, an error occurs.
+
+	double code_getdd( const double defval );
+
+	Retrieves a real number (double). If the parameter is omitted, defval
+	is returned as the default value.
+	If an integer (int) or 64-bit integer (int64) is given, it is converted
+	to a real number. Any other type results in an error.
+
+	double code_getd( void );
+
+	Same as code_getdd, except there is no default value.
+	If the parameter is omitted, an error occurs.
+
+	char *code_getds( const char *defstr );
+
+	Retrieves a pointer to a string. If the parameter is omitted, defstr is
+	returned as the default value.
+	Any type other than string results in an error.
+	The pointer returned here is only valid until the next parameter is
+	retrieved. If you retrieve another parameter (not only strings, but
+	also integers or real numbers) after retrieving a string, the string
+	data will be overwritten, so always copy/save it on the caller side.
+	Also, because very long strings may be returned, either limit the copy
+	length as needed or allocate enough memory to hold the string size.
+
+	char *code_gets( void );
+
+	Same as code_getds, except there is no default value.
+	If the parameter is omitted, an error occurs.
+
+	unsigned short *code_getlb( void );
+
+	Retrieves a pointer to a script position indicated by a label.
+	The retrieved label can be used as the target of a jump or subroutine
+	call. If anything other than a label is specified, an error occurs.
+
+	APTR code_getva( PVal **pval );
+
+	Retrieves the PVal pointer and APTR value of a variable specified as a
+	parameter.
+	If anything other than a variable is specified, an error occurs.
+	The APTR value represents the array element index, and the PVal pointer
+	points to the structure holding the variable's information.
+	The type of the retrieved variable can be checked via PVal->flag.
+	To assign a value to the retrieved variable, use code_setva.
+
+	void code_setva( PVal *pval, APTR aptr, int type, const void *ptr );
+
+	Assigns a value to a variable using its PVal pointer and APTR.
+	Specify the type of the value being assigned (HSPVAR_FLAG_*) in type,
+	and a pointer to the value in ptr.
+	If the variable currently holds a different type than the one being
+	assigned, it is reinitialized to the new type before assignment.
+
+	int code_getprm( void );
+
+	Retrieves one parameter of any type.
+	The retrieval status can be checked from the return value, which is one
+	of the following:
+
+	#define PARAM_OK 0		// Retrieved normally
+	#define PARAM_SPLIT -1		// Retrieved normally (*)
+	#define PARAM_END -2		// End of statement
+	#define PARAM_DEFAULT -3	// Parameter omitted
+	#define PARAM_ENDSPLIT -4	// Reached ')'
+
+	(*) PARAM_SPLIT has the same meaning as PARAM_OK, except it indicates
+	    that the next parameter fetch will return PARAM_ENDSPLIT (end of
+	    parentheses). PARAM_SPLIT is only returned when retrieving
+	    parameters inside parentheses. Note that if the last parameter is
+	    omitted (PARAM_DEFAULT), the next parameter fetch will return
+	    PARAM_ENDSPLIT directly without returning PARAM_SPLIT.
+
+	When PARAM_OK or PARAM_SPLIT is returned, the mpval variable is set up
+	to hold the parameter's content. (For other return values, mpval is
+	invalid.)
+	Specifically, "mpval->pt" points to the parameter value, and
+	"mpval->flag" holds the parameter type (HSPVAR_FLAG_*).
+	(Even if a variable was passed as the parameter, mpval does not point
+	to that variable itself; mpval is always a temporary variable holding
+	the evaluated result.)
+
+	When PARAM_DEFAULT is returned, the parameter was omitted.
+	When there are no more parameters to retrieve, PARAM_END or
+	PARAM_ENDSPLIT is returned. PARAM_ENDSPLIT indicates the end of
+	parenthesized parameters.
+
+	void *code_getv( void );
+
+	A function provided in HSPEXINFO for ver2.61-compatible $202 convention
+	calls. In $202 calls, the mpval pointer is referenced to obtain a PVal
+	pointer. code_getv updates the mpval pointer so that it points to the
+	retrieved variable.
+
+	void code_next( void );
+
+	Fetches the next intermediate code token.
+	The fetched token is reflected in *type and *val.
+	*type holds a "TYPE_*" value, and *val holds the associated code value.
+	Normally you do not need to call this when retrieving parameters; use
+	it only in special cases where you parse intermediate code directly.
+
+	char *code_getns( void );
+	char *code_getnds( const char *defstr );
+
+	Added in HSP3.5.
+	These have the same basic functionality as code_gets/code_getds for
+	retrieving string parameters, except that when running on the Unicode
+	runtime (hsp3utf), they return the internal HSP UTF-8 string as-is.
+	(Normal code_gets/code_getds convert strings to the standard HSP
+	character encoding -- the system ANSI code page, i.e., Shift_JIS on
+	Japanese systems -- even on the Windows Unicode runtime (hsp3utf).
+	Note that on non-Windows HSPUTF8-enabled runtimes such as Linux, no
+	conversion is performed and code_gets/code_getds also return UTF-8
+	strings as-is.)
+	Use code_getns/code_getnds when creating plugins that support the
+	Unicode version.
+	(To determine whether the calling HSP runtime is Unicode, check
+	hspstat in the HSPCTX structure.)
+
+	------------------------------------------------------------------------
+	The parameter retrieval mechanism is compatible with the HSPEXINFO
+	structure used by the $202 type introduced in the HSP2.6 SDK.
+	HSP3 uses the same HSPEXINFO structure, which is defined as follows:
+
+	typedef struct HSPEXINFO
+	{
+	//		HSP internal info data (2.6)
+	//
+	short ver;		// Version Code
+	short min;		// Minor Version
+	//
+	int *er;		// Not Use
+	char *pstr;		// String Buffer (master)
+	char *stmp;		// String Buffer (sub)
+	PVal **mpval;		// Master PVAL
+	//
+	int *actscr;		// Active Window ID
+	int *nptype;		// Next Parameter Type
+	int *npval;			// Next Parameter Value
+	HSPPTRINT *strsize;	// StrSize Buffer
+	char *refstr;		// RefStr Buffer
+	//
+	void *(*HspFunc_prm_getv)( void );
+	int (*HspFunc_prm_geti)( void );
+	int (*HspFunc_prm_getdi)( const int defval );
+	char *(*HspFunc_prm_gets)( void );
+	char *(*HspFunc_prm_getds)( const char *defstr );
+	int (*HspFunc_val_realloc)( PVal *pv, HSPPTRINT size, int mode );
+	ptrdiff_t (*HspFunc_fread)( char *fname, void *readmem, ptrdiff_t rlen, ptrdiff_t seekofs );
+	ptrdiff_t (*HspFunc_fsize)( char *fname );
+	void *(*HspFunc_getbmscr)( int wid );
+	int (*HspFunc_getobj)( int wid, int id, void *inf );
+	int (*HspFunc_setobj)( int wid, int id, const void *inf );
+
+	//		HSP internal info data (3.0)
+	//
+	int *npexflg;	// Next Parameter ExFlg
+	HSPCTX *hspctx;	// HSP context ptr
+
+	//		Enhanced data (3.0)
+	//
+	int (*HspFunc_addobj)( int wid );
+	void (*HspFunc_puterror)( HSPERROR error );
+	HspVarProc *(*HspFunc_getproc)( int type );
+	HspVarProc *(*HspFunc_seekproc)( const char *name );
+
+	void (*HspFunc_prm_next)( void );
+	int (*HspFunc_prm_get)( void );
+	double (*HspFunc_prm_getd)( void );
+	double (*HspFunc_prm_getdd)( double defval );
+	unsigned short *(*HspFunc_prm_getlb)( void );
+	PVal *(*HspFunc_prm_getpval)( void );
+	APTR (*HspFunc_prm_getva)( PVal **pval );
+	void (*HspFunc_prm_setva)( PVal *pval, APTR aptr, int type, const void *ptr );
+	char *(*HspFunc_malloc)( size_t size );
+	void (*HspFunc_free)( void *ptr );
+	char *(*HspFunc_expand)( char *ptr, size_t size );
+	IRQDAT *(*HspFunc_addirq)( void );
+	int (*HspFunc_hspevent)( int event, HSPPTRINT prm1, HSPPTRINT prm2, void *prm3 );
+	void (*HspFunc_registvar)( int flag, HSPVAR_COREFUNC func );
+	void (*HspFunc_setpc)( const unsigned short *pc );
+	void (*HspFunc_call)( const unsigned short *pc );
+	void (*HspFunc_mref)( PVal *pval, int prm );
+
+	void (*HspFunc_dim)( PVal *pval, int flag, int len0, int len1, int len2, int len3, int len4 );
+	void (*HspFunc_redim)( PVal *pval, int lenid, int len );
+	void (*HspFunc_array)( PVal *pval, int offset );
+
+	//		Enhanced data (3.1)
+	//
+	char *(*HspFunc_varname)( int id );
+	int (*HspFunc_seekvar)( const char *name );
+
+	//		Enhanced data (3.5)
+	//
+	char *(*HspFunc_prm_getns)( void );
+	char *(*HspFunc_prm_getnds)( const char *defstr );
+
+	//		Enhanced data (3.8)
+	//
+	int64_t (*HspFunc_prm_getl)( void );
+	int64_t (*HspFunc_prm_getdl)( const int64_t defval );
+
+	} HSPEXINFO;
+
+	Although some fields have been extended or removed since HSP2.6, many
+	parts such as parameter retrieval remain similar.
+	The HSPEXINFO structure is defined as "exinfo" in hsp3plugin.h.
+	You may call functions directly inside a plugin such as
+	"exinfo->HspFunc_prm_geti();". The functions described in this section
+	(such as code_geti) are simply macros that invoke the corresponding
+	functions through exinfo.
+	Keeping this in mind should help reduce the effort required when
+	porting existing HSP2.6 plugins to HSP3.0.
+	------------------------------------------------------------------------
+
+
+Getting and Setting Internal Information
+
+	The following functions are available for accessing HSP-side resources:
+
+	void *getbmscr( int wid );
+
+	Returns information for the window ID specified by wid.
+	In the current implementation, getbmscr does not perform window ID
+	range checking or throw an error exception, so always pass a valid
+	window ID.
+	When using HSP3's standard GUI, this returns a pointer to a BMSCR
+	structure. For details on the BMSCR structure, refer to the separate
+	section below.
+	The currently active target window ID can be obtained via the
+	active_window macro.
+
+	int getobj( int wid, int id, void *inf );
+
+	Retrieves information for the object with number id placed on the
+	window specified by wid.
+	If the window ID or object ID is invalid, an error exception is thrown.
+	The retrieved data is copied to the pointer specified by inf.
+	When using HSP3's standard GUI, the contents of an HSPOBJINFO structure
+	are copied to inf. For details on HSPOBJINFO, refer to the "About
+	Object Information" section.
+	Returns 0 on success (on error, an error exception is thrown).
+
+	int setobj( int wid, int id, const void *inf );
+
+	Sets information for the object with number id placed on the window
+	specified by wid.
+	If the window ID or object ID is invalid, an error exception is thrown.
+	Data is copied from the pointer specified by inf into internal storage.
+	When using HSP3's standard GUI, the contents of an HSPOBJINFO structure
+	are copied from inf. For details on HSPOBJINFO, refer to the "About
+	Object Information" section.
+	Returns 0 on success (on error, an error exception is thrown).
+
+	int addobj( int wid );
+
+	Creates and returns a new object ID on the window specified by wid.
+	Use this when creating a custom object from a plugin.
+	After creating an object ID with this function, always populate it with
+	valid data using setobj.
+
+	HspVarProc *getproc( int type );
+
+	Returns a pointer to the HspVarProc structure that handles the variable
+	type specified by type (HSPVAR_FLAG_*) (corresponds to HspFunc_getproc
+	in HSPEXINFO).
+
+	HspVarProc *seekproc( const char *name );
+
+	Returns a pointer to the HspVarProc structure that handles the type
+	specified by name. Specify the type name string configured for each
+	type (such as "int", "str", "double", etc.). This allows you to obtain
+	and configure handlers for types including those extended by plugins.
+
+	char *hspmalloc( size_t size );
+	void hspfree( void *ptr );
+	char *hspexpand( char *ptr, size_t size );
+
+	hspmalloc and hspfree allocate and free memory through HSP's internal
+	memory manager (used in the same way as malloc/free).
+	hspmalloc and hspfree operate very fast for small allocations (64 bytes).
+	In addition, all memory allocated through them is automatically freed
+	when HSP terminates.
+	hspexpand reallocates an already allocated block to a larger size while
+	preserving its existing contents.
+
+	int code_event( int event, HSPPTRINT prm1, HSPPTRINT prm2, void *prm3 );
+
+	Triggers an internal HSP event.
+	For details, refer to "About HSP Events".
+
+	void puterror( HSPERROR err );
+
+	Raises an HSP error.
+	The error codes passed to err are defined in hsp3debug.h (included via
+	hsp3plugin.h).
+	Note that this function does not return once called.
+
+	IRQDAT *addirq( void );
+
+	Adds an interrupt entry.
+	Allows you to add custom interrupts for Windows window messages,
+	similar to the oncmd command.
+
+	void registvar( int flag, HSPVAR_COREFUNC func );
+
+	Registers a storage core function (HspVarProc).
+	Pass either an existing type ID or -1 for a new ID in flag, and pass
+	the address of the initialization function (HSPVAR_COREFUNC) in func.
+	Storage core functions must always be registered during
+	HSP3TypeFunction initialization.
+
+	void code_setpc( const unsigned short *pc );
+
+	Jumps (goto) to the label specified by pc.
+	Use a label pointer retrieved via code_getlb.
+
+	void code_call( const unsigned short *pc );
+
+	Performs a subroutine call (gosub) to the label specified by pc.
+	Use a label pointer retrieved via code_getlb.
+
+
+	void (*HspFunc_dim)( PVal *pval, int flag, int len0, int len1, int len2, int len3, int len4 );
+	(Defined as the code_dim macro in hsp3plugin.h)
+
+	Initializes the variable specified by pval with the given array
+	dimensions. Behaves the same as the dim command.
+	len1-len4 specify the maximum size of each dimension; unused dimensions
+	are 0.
+	len0 specifies the initial size per element for variable-length types
+	(corresponding to 256 in "sdim a,256").
+	flag specifies the type to initialize.
+
+	void (*HspFunc_array)( PVal *pval, int offset );
+	(Defined as the code_array macro in hsp3plugin.h)
+
+	Used to set pval to point to a specific array element.
+	You can specify the index of each dimension as follows:
+
+		 HspVarCoreReset( pval );// Reset array pointer
+		 HspFunc_array( pval, 0 );// 1st dimension
+		 HspFunc_array( pval, 0 );// 2nd dimension
+		 HspFunc_array( pval, 0 );// 3rd dimension
+		 HspFunc_array( pval, 0 );// 4th dimension
+
+	In the PVal updated by HspFunc_array, pval->offset is set to the offset
+	value (APTR) for accessing the target array element.
+
+	void (*HspFunc_redim)( PVal *pval, int lenid, int len );
+	(Defined as the code_redim macro in hsp3plugin.h)
+
+	Expands the array of the specified variable.
+	Expands dimension lenid (1-4) of pval to size len.
+
+	char *(*HspFunc_varname)( int id );
+
+	Retrieves the variable name for the specified ID.
+	Valid IDs range from 0 to (max_val member of HSPHED structure - 1).
+	This function can retrieve names only when variable name information is
+	stored in the HSP object; otherwise it always returns "".
+	(Variable name information can be enabled with the #cmpopt directive.)
+
+	int (*HspFunc_seekvar)( const char *name );
+
+	Retrieves the variable ID for the specified variable name.
+	Valid IDs range from 0 to (max_val member of HSPHED structure - 1).
+	Returns -1 if no matching variable name exists.
+	This function can retrieve IDs only when variable name information is
+	stored in the HSP object; otherwise it always returns -1.
+	(Variable name information can be enabled with the #cmpopt directive.)
+
+
+About the BMSCR Structure
+
+	The BMSCR structure contains all information related to a window.
+	You can obtain almost everything about a window, from its size to its
+	HWND handle and device context.
+
+	The BMSCR structure is largely compatible with the structure of the
+	same name used in SDKs up to HSP2.61. Programs that reference BMSCR can
+	continue to use HSP3's BMSCR structure as-is. Fields where
+	compatibility could not be maintained have been renamed or removed, and
+	several new fields have been added in HSP3.
+
+	A major change from HSP2 is that object information fields are now based
+	on the HSPOBJINFO structure. Please use getobj/setobj to access object
+	information.
+
+	typedef struct BMSCR
+	{
+		//
+		//		Window data structure
+		//
+		int		flag;				// used flag
+		int		sx;					// X-size
+		int		sy;					// Y-size
+		int		palmode;			// palmode
+		HDC		hdc;				// buffer HDC
+		BYTE	*pBit;				// bitmap pointer
+		BITMAPINFOHEADER *pbi;		// infoheader
+		HBITMAP	dib;				// bitmap handle(DIB)
+		HBITMAP	old;				// bitmap handle(OLD)
+		RGBQUAD *pal;				// palette table
+		HPALETTE hpal;				// palette handle
+		HPALETTE holdpal;			// palette handle (old)
+		int		pals;				// palette entries
+		HWND	hwnd;				// window handle
+		HINSTANCE hInst;			// Instance of program
+		int		infsize;			// *pbi alloc memory size
+		int		bmpsize;			// *pBit alloc memory size
+
+		//		Window object setting
+		//
+		int		type;				// setting type
+		int		wid;				// window ID
+		short	fl_dispw;			// display window flag
+		short	fl_udraw;			// update draw window
+		int		wx,wy,wchg;			// actual window size x,y
+		int		viewx,viewy;		// buffer view point x,y
+		int		lx,ly;				// buffer view size x,y
+		int		cx,cy;				// object cursor x,y
+		int		ox,oy,py;			// object size x,y,py
+		int		texty;				// text Y-axis size
+		int		gx,gy,gmode;		// gcopy size
+		HBRUSH	hbr;				// BRUSH handle
+		HPEN	hpn;				// PEN handle
+		HFONT	hfont;				// FONT handle
+		HFONT	holdfon;			// FONT handle (old)
+		COLORREF color;				// text color code
+		int		textspeed;			// slow text speed
+		int		cx2,cy2;			// slow text cursor x,y
+		int		tex,tey;			// slow text limit x,y
+		char	*prtmes;			// slow message ptr
+		int		focflg;				// focus set flag
+		int		objmode;			// object set mode
+
+		LOGFONT	*logfont;			// logical font
+		int		logopt[14];			// dummy padding
+
+		int		style;				// extra window style
+		int		gfrate;				// halftone copy rate
+		int		tabmove;			// object TAB move mode
+		int		sx2;				// actual bitmap X size
+		SIZE	printsize;			// print,mes extent size
+
+		//		Class depend data
+		//
+		int		objstyle;					// objects style
+		HSPOBJINFO *mem_obj;				// Window objects
+		int objmax;							// Max number of obj
+		int objlimit;						// Limit number of obj
+		short savepos[BMSCR_SAVEPOS_MAX];	// saved position
+		void *master_hspwnd;				// Parent hspwnd class
+		short	palcolor;					// Palette color code
+		short	textstyle;					// Extra text style
+		short	framesx, framesy;			// Window frame xy-size
+
+		int		imgbtn;						// Custom Button Flag (-1=none)
+		short	btn_x1, btn_y1;				// Custom Button Image X,Y
+		short	btn_x2, btn_y2;				// Custom Button Image X,Y (press)
+		short	btn_x3, btn_y3;				// Custom Button Image X,Y (mouse over)
+		short	divx, divy;					// Divide value for CEL
+		short	divsx, divsy;				// CEL size
+		short	celofsx, celofsy;			// CEL center offset
+
+		COLORREF objcolor;					// object color code
+		int		fonteff_size;				// effect size for font
+
+		int		vp_flag;					// Viewport enable flag (0=none)
+		float	vp_matrix[16];				// Viewport matrix
+
+		std::string resname;				// Resource Name
+
+	} BMSCR;
+
+	Details of each field are as follows:
+
+	int		flag;			// used flag
+
+	Flag indicating whether the screen managed by BMSCR is in use.
+	Set to one of:
+
+		#define BMSCR_FLAG_NOUSE	0
+		#define BMSCR_FLAG_INUSE	1
+
+	int		sx;			// X-size
+	int		sy;			// Y-size
+	int		sx2;			// actual bitmap X size
+	int		palmode;		// palmode
+
+	Stores the initialized dimensions of the screen.
+	sx and sy are the width and height in pixels.
+	sx2 stores the horizontal stride of the bitmap in bytes (not pixels).
+	palmode is set to one of:
+
+		#define BMSCR_PALMODE_FULLCOLOR	0
+		#define BMSCR_PALMODE_PALETTECOLOR	1
+
+	HDC		hdc;			// buffer HDC
+
+	Stores the device context of the screen buffer.
+	You can use this handle to draw onto the screen using GDI functions.
+	Note that this is the device context of the off-screen bitmap in
+	memory; drawing to it produces no visible change on the actual window.
+	To reflect changes on the actual window, either redraw using HSP's
+	redraw command, or obtain the device context of the actual window via
+	GetDC and draw to it.
+
+	BYTE	*pBit;				// bitmap pointer
+
+	Starting memory address of the screen's bitmap data.
+	You can write directly to the screen via this pointer.
+	Writing directly to memory requires several precautions. For details,
+	see "Direct Writing to the Bitmap Screen".
+
+	BITMAPINFOHEADER *pbi;		// infoheader
+	HBITMAP	dib;				// bitmap handle(DIB)
+	HBITMAP	old;				// bitmap handle(OLD)
+
+	Information about the bitmap managing the screen data.
+	The old member is used only as a working variable and does not hold a
+	specific value.
+
+	RGBQUAD *pal;				// palette table
+	HPALETTE hpal;				// palette handle
+	HPALETTE holdpal;			// palette handle (old)
+	int		pals;			// palette entries
+
+	Information about the palette applied to the screen.
+	holdpal is used only as a working variable and does not hold a specific
+	value. Whenever possible, change the palette using HSP commands and
+	treat these members as read-only.
+
+	HWND	hwnd;				// window handle
+
+	Handle of the window serving as the display target for this screen.
+
+	HINSTANCE	hInst;				// Instance of program
+
+	Instance handle of the program managing the window.
+
+	int		infsize;		// *pbi alloc memory size
+	int		bmpsize;		// *pBit alloc memory size
+
+	Working fields indicating the memory sizes allocated when initializing
+	the screen data.
+
+	int		type;			// setting type
+
+	Indicates the screen attribute:
+
+		#define HSPWND_TYPE_NONE 0
+		#define HSPWND_TYPE_BUFFER 1
+		#define HSPWND_TYPE_MAIN 2
+		#define HSPWND_TYPE_BGSCR 3
+		#define HSPWND_TYPE_SSPREVIEW 4
+
+	int		wid;			// window ID
+
+	Indicates the window ID.
+
+	short	fl_dispw;			// display window flag
+	short	fl_udraw;			// update draw window
+
+	Flags indicating whether the screen is displayed as a window and
+	whether the screen needs to be updated.
+
+	int		wx,wy,wchg;		// actual window size x,y
+	int		viewx,viewy;		// buffer view point x,y
+	int		lx,ly;			// buffer view size x,y
+
+	For scrollable windows with scroll bars, these hold the visible window
+	size, the source coordinates within the screen buffer, and the visible
+	area size.
+
+	int		cx,cy;			// object cursor x,y
+
+	Indicates the current drawing/object cursor position.
+
+	int		ox,oy,py;		// object size x,y,py
+
+	Indicates the object size specified by the objsize command.
+	The py member is the number of pixels by which the current position
+	advances along the Y axis.
+
+	int		texty;			// text Y-axis size
+
+	Indicates the vertical size (height) of the currently selected text
+	font.
+
+	int		gx,gy,gmode;		// gcopy size
+	int		gfrate;			// halftone copy rate
+
+	Indicates the copy size and mode specified by the gmode command.
+	gfrate stores the blend rate for semi-transparent image copying.
+
+	HBRUSH	hbr;				// BRUSH handle
+	HPEN	hpn;				// PEN handle
+
+	Handles of the brush and pen objects created for the color specified by
+	the color command.
+
+	HFONT	hfont;				// FONT handle
+	HFONT	holdfon;			// FONT handle (old)
+
+	Handle of the font object specified by the font command.
+	holdfon is for internal working use and holds no specific value.
+
+	COLORREF color;			// text color code
+
+	Indicates the color data specified by the color command.
+
+	int		textspeed;		// slow text speed
+
+	Indicates the slow text display speed specified by the text command.
+
+	int		cx2,cy2;		// slow text cursor x,y
+	int		tex,tey;		// slow text limit x,y
+	char	*prtmes;			// slow message ptr
+
+	Working fields for slow text display.
+
+	int		focflg;				// focus set flag
+
+	focflg is used as a temporary flag for setting initial focus.
+	Since this is for internal use only, do not modify it.
+
+	int		objmode;			// object set mode
+
+	Stores the mode configured by the objmode command.
+
+	LOGFONT	*logfont;			// logical font (HSP3.6 and later)
+	LOGFONT	logfont;			// logical font (prior to HSP3.6)
+
+	Stores the selected logical font structure.
+	Prior to HSP3.6 this was defined as an inline LOGFONT structure, but
+	from HSP3.6 onward it was changed to a pointer.
+	Plugins rarely manipulate this field, but be careful if yours does.
+	Even in HSP3.6 and later, padding (int logopt[14]) is included so the
+	size matches the legacy LOGFONTA structure (60 bytes) on 32-bit ANSI
+	builds; however, note that pointer size and structure size differ on
+	64-bit builds and Unicode builds (LOGFONTW).
+
+	int		style;				// extra window style
+
+	Stores the window-specific style (set by the screen command).
+
+	int		tabmove;			// object TAB move mode
+
+	Stores the flag indicating whether [TAB] key object focus movement is
+	enabled.
+
+	SIZE	printsize;			// print,mes extent size
+
+	Stores the bounding box size of text rendered by mes/print commands
+	(retrievable via ginfo).
+
+	int		objstyle;			// objects style
+
+	Stores the style applied to newly created objects.
+
+	HSPOBJINFO *mem_obj;		// Window objects
+	int objmax;					// Max number of obj
+	int objlimit;				// Limit number of obj
+
+	mem_obj stores a pointer to the array of object info (HSPOBJINFO)
+	structures. There are objmax consecutive entries starting at this
+	address. When objmax reaches objlimit, a warning is displayed.
+	There is no hard upper limit on the number of objects itself, only a
+	threshold for issuing a warning.
+
+	short savepos[BMSCR_SAVEPOS_MAX];	// saved position
+
+	Stores saved positions such as mouse pointer coordinates.
+
+	void *master_hspwnd;		// Parent hspwnd class
+
+	Stores a pointer to the parent class managing the BMSCR structure.
+	Normally not used by plugins.
+
+	short	palcolor;			// Palette color code
+
+	Stores the palette index when a palette color is specified.
+
+	short	framesx, framesy;		// Window frame xy-size
+
+	Stores the size (in pixels) used by the window frame.
+
+	int		imgbtn;			// Custom Button Flag (-1=none)
+	short	btn_x1, btn_y1;			// Custom Button Image X,Y
+	short	btn_x2, btn_y2;			// Custom Button Image X,Y (press)
+	short	btn_x3, btn_y3;			// Custom Button Image X,Y (mouse over)
+
+	Stores custom button image parameters configured by the objimage
+	command.
+
+	short	divx, divy;			// Divide value for CEL
+	short	divsx, divsy;			// CEL size
+	short	celofsx, celofsy;		// CEL center offset
+
+	Stores image cell division info configured by the celdiv command.
+	divx and divy are the number of divisions in X and Y; divsx and divsy
+	are the size per cell; celofsx and celofsy are the center offset
+	coordinates.
+
+	COLORREF objcolor;					// object color code
+
+	Stores the color configured by the objcolor command.
+
+	int		fonteff_size;				// effect size for font
+
+	Stores the text effect size configured by the font command.
+
+	int		vp_flag;					// Viewport enable flag (0=none)
+	float	vp_matrix[16];				// Viewport matrix
+
+	Stores the coordinate transformation mode and matrix configured by the
+	viewcalc command. This area is used only in HSP3Dish and is unused in
+	standard HSP3.
+
+	std::string resname;				// Resource Name
+
+	Stores the resource name (filename) loaded by picload/celload, etc.
+	(Because this includes a C++ standard library member, BMSCR as a whole
+	is not a C-compatible POD structure. Take care when copying BMSCR or
+	referencing sizeof(BMSCR) in a plugin.)
+
+
+Direct Writing to the Bitmap Screen
+
+	The pBit member of the BMSCR structure holds the starting memory
+	address of the screen's bitmap data. Using this pointer, you can write
+	pixel data directly to the screen.
+
+	Direct memory access can be several times faster than using GDI, and
+	because you can freely access individual pixels, it is very useful for
+	special effects and image processing.
+
+	However, there are several important points to keep in mind:
+
+	1. The vertical mapping between screen coordinates and memory addresses
+	   is upside down.
+
+	  Windows bitmaps are organized starting from the bottom scanline and
+	  moving upward. If you are used to framebuffers starting from the top
+	  left and progressing downward, this layout may feel unfamiliar.
+
+	  For example, for a 640x480 screen covering (0,0)-(639,479), the
+	  starting address pointed to by pBit corresponds to (0,479) (the
+	  bottom-left pixel).
+
+	  Addresses increase rightward along X until (639,479), then wrap to
+	  (0,478), proceed to (639,478), then (0,477), and so on until (639,0).
+
+	  The per-pixel data format depends on the color mode (palmode):
+
+	  In full-color mode, each pixel is 3 bytes (24-bit) ordered as
+	  "B, G, R, B, G, R, ...". In palette mode, each pixel is 1 byte
+	  (8-bit) storing the palette index.
+
+	2. Writing outside the screen bounds causes a general protection fault
+	   and crashes the process.
+
+	  The bitmap buffer is simply a region in memory. Writing outside its
+	  bounds causes a Windows error (access violation / general protection
+	  fault) and terminates HSP. Check the screen bounds using sx and sy so
+	  you never write out of range.
+
+	  The memory address for an arbitrary screen pixel (X, Y) can be
+	  calculated as follows:
+
+	  (In palette mode / 256 colors)
+
+	      x = X_coord;
+	      y = Y_coord;
+	      width = (sx+3)&~3;
+	      vram_adr = pBit + ( ( sy - 1 - y ) * width ) + x;
+
+	  (In full-color mode / 16.7 million colors)
+
+	      x = X_coord;
+	      y = Y_coord;
+	      width = ((sx*3)+3)&~3;
+	      vram_adr = pBit + ( ( sy - 1 - y ) * width ) + ( x * 3 );
+
+	3. After modifying the bitmap, you must update the actual window
+	   display.
+
+	  Just as when drawing via GDI using hdc, modifying the in-memory
+	  bitmap does not change what is displayed in the actual window.
+
+	  The in-memory screen and the visible window are separate. After
+	  updating the in-memory screen, you must copy its contents to the
+	  actual window.
+
+	  The easiest way to reflect changes is to call HSP's redraw command.
+	  Since redraw updates the entire screen, it is most efficient to
+	  finish all in-memory modifications first and then call redraw once.
+	  Even this method is significantly faster than drawing with GDI.
+
+	  Another method is to use hwnd with GetDC to obtain the device context
+	  of the actual window and update it yourself.
+
+	  This can be done relatively easily using the helper functions in the
+	  HSP support routines. For details, see the hsp3plugin.cpp source file.
+
+
+About Object Information
+
+	Starting with HSP3, object information is managed using the HSPOBJINFO
+	structure. This removed the previous limit on the number of objects
+	that could be placed in a window and enabled plugins and users to add
+	new object types.
+	Objects can be used generically as window-owned items -- for example,
+	plugins can place custom-shaped buttons or controls not supported by
+	default.
+	The HSPOBJINFO structure is defined as follows:
+
+	typedef struct HSPOBJINFO
+	{
+		//		Object Info (3.0)
+		//
+		short	owmode;		// object mode
+		short	option;		// object option (unused; 0 for internal objects)
+		void	*bm;		// pointer to BMSCR where the object is placed
+		HWND	hCld;		// object handle
+		int		owid;		// object Value (general purpose)
+		int		owsize;		// object usage size (general purpose)
+
+		HSP3VARSET varset;	// variable info set by the object
+
+		//		callback function
+		void	(*func_notice)( struct HSPOBJINFO *, int );
+		void	(*func_objprm)( struct HSPOBJINFO *, int, void * );
+		void	(*func_delete)( struct HSPOBJINFO * );
+
+		//		Extra Object Info (3.6)
+		//
+		HBRUSH	br_back;
+		COLORREF color_back;
+		COLORREF color_text;
+		int		exinfo1,exinfo2;
+		HSPCTX *hspctx;
+
+	} HSPOBJINFO;
+
+	HSPOBJINFO structures can be retrieved and modified from plugins.
+	Details of each field are as follows:
+
+	short	owmode;		// object mode
+
+	Stores the object mode, set to one of the following values:
+
+		#define HSPOBJ_NONE 0		// Disabled / unused
+		#define HSPOBJ_TAB_ENABLE 1	// TAB focus movement enabled
+		#define HSPOBJ_TAB_DISABLE 2	// TAB focus movement disabled
+		#define HSPOBJ_TAB_SKIP 3	// Skip TAB focus
+		#define HSPOBJ_TAB_SELALLTEXT 4	// Select all text on focus
+
+	void	*bm;
+
+	Pointer to the BMSCR structure of the window where the object is
+	placed.
+
+	HWND	hCld;		// object handle
+
+	Window handle of the placed object.
+
+	short	option;		// object option
+	int		owid;		// object Value (general purpose)
+	int		owsize;		// object usage size (general purpose)
+	HSP3VARSET varset;	// variable info set by the object
+
+	General-purpose fields usable by object handler routines.
+	Internal objects also use option for HSPOBJ_OPTION_SETFONT (0x100),
+	HSPOBJ_OPTION_LAYEROBJ (0x8000), custom button state flags, etc.
+	varset is primarily used to store variable information when updating a
+	variable along with the object's contents.
+
+	void	(*func_notice)( HSPOBJINFO *, int );
+	void	(*func_objprm)( HSPOBJINFO *, int, void * );
+	void	(*func_delete)( HSPOBJINFO * );
+
+	Callback function pointers for object handling.
+	func_delete is called when the object is destroyed; always delete any
+	created object resources here.
+	func_notice is called when a window message notification arrives; the
+	int parameter receives wParam. To trigger func_notice, you must place a
+	control that sends WM_COMMAND messages to the HSP window, with the
+	control ID set to (MESSAGE_HSPOBJ + object ID).
+	func_objprm specifies the function called when a value is sent directly
+	to the object via the objprm command. The int argument specifies the
+	parameter type (HSPVAR_FLAG_*) and the void * argument points to the
+	parameter value.
+
+	HBRUSH	br_back;
+	COLORREF color_back;
+	COLORREF color_text;
+	int		exinfo1,exinfo2;
+	HSPCTX *hspctx;
+
+	Extended object info added in HSP3.6.
+	Stores the background brush, background color, and text color set by
+	objcolor, general-purpose fields (exinfo1, exinfo2) for layer objects
+	and extended controls, and the HSPCTX pointer.
+
+	By configuring HSPOBJINFO together with these callbacks, you can freely
+	extend HSP with custom objects.
+
+
+About HSP Events
+
+	HSP events notify plugins of internal runtime events, allowing plugins
+	to observe or override behavior by category -- for example, extending
+	file I/O to support other devices so that existing runtime behavior can
+	be controlled from plugins.
+	(A category for extending the picload command is also defined, but it
+	is not fired by the current runtime.)
+
+	HSP events are grouped into several categories, and you can register an
+	event callback function inside the plugin's initialization function.
+	The available categories are:
+
+	#define HSPEVENT_ENABLE_COMMAND 1	// Per-step execution (not fired in current runtime)
+	#define HSPEVENT_ENABLE_HSPIRQ 2	// When an HSP interrupt occurs
+	#define HSPEVENT_ENABLE_GETKEY 4	// On key check
+	#define HSPEVENT_ENABLE_FILE 8		// On file I/O
+	#define HSPEVENT_ENABLE_MEDIA 16	// On media I/O (reserved / unimplemented)
+	#define HSPEVENT_ENABLE_PICLOAD 32	// On picload command execution (not fired in current runtime)
+
+	To receive event callbacks, set the desired event categories in the
+	option field. Below is an example registering eventfunc with
+	HSPEVENT_ENABLE_GETKEY:
+
+	//	Set the event categories that trigger the event callback
+	info->option = HSPEVENT_ENABLE_GETKEY;
+	info->eventfunc = eventfunc;	// Register event callback (eventfunc)
+
+	With this, eventfunc will be called whenever a key-check event occurs
+	from the getkey command. (The stick command does not fire this event.)
+	Multiple categories can be combined with bitwise OR. Note that although
+	HSPEVENT_ENABLE_COMMAND is reserved for monitoring per-step execution,
+	the current runtime does not fire it, so setting it has no effect.
+
+	Below is an example event handler function processing events from
+	HSPEVENT_ENABLE_GETKEY:
+
+	static int eventfunc( int event, HSPPTRINT prm1, HSPPTRINT prm2, void *prm3 )
+	{
+		//		Event handler (called when an HSP event occurs)
+		//
+		switch( event ) {
+		case HSPEVENT_GETKEY:
+			{
+			int *ival;
+			ival = (int *)prm3;
+			*ival = 123;
+			return 1;
+			}
+		}
+		return 0;
+	}
+
+	In the example above, the result returned by the getkey command is
+	replaced with 123. In this manner, an event handler inspects or
+	overrides behavior based on the event type.
+	Return a non-zero value if you handled/overrode the event, or return 0
+	if you only inspected it or did not handle it. This ensures proper
+	event dispatching.
+	When multiple plugins subscribe to the same event category, they are
+	invoked in the order they were registered. If a plugin returns 0 (did
+	not override), the event is passed on to the next plugin subscribed to
+	the same category. If a plugin returns a non-zero value, event
+	processing stops at that point and subsequent plugins are not called.
+
+	Plugins can also fire HSP events themselves:
+
+	int code_event( int event, HSPPTRINT prm1, HSPPTRINT prm2, void *prm3 );
+
+	This function dispatches an event directly to HSP, allowing you to
+	trigger interrupt events (HSPEVENT_HSPIRQ) or invoke HSP's file I/O
+	operations.
+
+	The HSP event types and their parameters are as follows:
+	(Note: HSPEVENT_COMMAND, HSPEVENT_STICK, HSPEVENT_GETPICSIZE, and
+	HSPEVENT_PICLOAD are defined only as constants and are not fired by the
+	current runtime.)
+
+	HSPEVENT_COMMAND (not fired in current runtime)
+		prm1 : Intermediate code type ID
+		prm2 : Intermediate code sub ID
+		prm3 : None
+
+		Reserved as an event fired on each HSP command execution.
+
+	HSPEVENT_HSPIRQ
+		prm1 : wparam value
+		prm2 : lparam value
+		prm3 : Pointer to IRQDAT (iparam is set in irq->iparam)
+
+		Event triggered when an HSP internal interrupt occurs.
+
+	HSPEVENT_GETKEY
+		prm1 : Key code
+		prm2 : option
+		prm3 : Pointer to return value
+
+		Hook event triggered during key input checking.
+
+	HSPEVENT_STICK (not fired in current runtime)
+		prm1 : None
+		prm2 : None
+		prm3 : Pointer to return value
+
+		Reserved as a hook for the stick command.
+
+	HSPEVENT_FNAME
+		prm1 : None
+		prm2 : None
+		prm3 : Pointer to string
+
+		Registers the pathname used by file-related events.
+
+	HSPEVENT_FREAD
+		prm1 : Offset from beginning
+		prm2 : Read size
+		prm3 : Destination memory pointer
+
+		Reads the file specified by HSPEVENT_FNAME into memory.
+
+	HSPEVENT_FWRITE
+		prm1 : Offset from beginning
+		prm2 : Write size
+		prm3 : Source data pointer
+
+		Writes data from memory to the file specified by
+		HSPEVENT_FNAME.
+
+	HSPEVENT_FEXIST
+		prm1 : None
+		prm2 : None
+		prm3 : None
+
+		Queries the size of the file specified by HSPEVENT_FNAME.
+		The result is returned in the system variable strsize.
+
+	HSPEVENT_FDELETE
+		prm1 : None
+		prm2 : None
+		prm3 : None
+
+		Deletes the file specified by HSPEVENT_FNAME.
+
+	HSPEVENT_FMKDIR
+		prm1 : None
+		prm2 : None
+		prm3 : None
+
+		Creates the directory specified by HSPEVENT_FNAME.
+
+	HSPEVENT_FCHDIR
+		prm1 : None
+		prm2 : None
+		prm3 : None
+
+		Changes the current directory to the one specified by
+		HSPEVENT_FNAME.
+
+	HSPEVENT_FCOPY
+		prm1 : None
+		prm2 : None
+		prm3 : Pointer to destination filename
+
+		Copies the file specified by HSPEVENT_FNAME.
+
+	HSPEVENT_FDIRLIST1
+		prm1 : dirlist option
+		prm2 : None
+		prm3 : Pointer to result (char **)
+
+		Retrieves a directory file listing using the wildcard specified
+		by HSPEVENT_FNAME.
+
+	HSPEVENT_FDIRLIST2
+		prm1 : None
+		prm2 : None
+		prm3 : None
+
+		Releases the memory allocated by HSPEVENT_FDIRLIST1.
+		Always called after HSPEVENT_FDIRLIST1.
+
+	HSPEVENT_GETPICSIZE (not fired in current runtime)
+		prm1 : None
+		prm2 : None
+		prm3 : Pointer to return value
+
+		Reserved for preparing to load the image file specified by
+		HSPEVENT_FNAME. Returns X and Y dimensions as int values via
+		the pointer in prm3.
+
+	HSPEVENT_PICLOAD (not fired in current runtime)
+		prm1 : None
+		prm2 : None
+		prm3 : Device context handle (HDC)
+
+		Reserved for drawing the image file loaded by
+		HSPEVENT_GETPICSIZE onto an actual device.
+
+
+
+About the HSPCTX Structure
+
+	The HSPCTX structure holds fundamental runtime execution state for HSP.
+	Plugins can also reference it via the name "ctx".
+
+	typedef struct HSPCTX
+	{
+	//	HSP Context
+	//
+	HSPHED *hsphed;						// HSP object file header
+	unsigned short *mcs;				// current code segment ptr
+	unsigned short *mem_mcs;			// code segment ptr
+	char *mem_mds;						// data segment ptr
+	unsigned char *mem_di;				// Debug info ptr
+	int *mem_ot;						// object temp segment ptr
+
+	IRQDAT *mem_irq;					// IRQ data ptr
+	int irqmax;							// IRQ data count
+	HSPPTRINT iparam;					// IRQ Info data1
+	HSPPTRINT wparam;					// IRQ Info data2
+	HSPPTRINT lparam;					// IRQ Info data3
+
+	PVal *mem_var;						// var storage index
+	HSPEXINFO30 exinfo;					// HSP function data(3.0)
+	int runmode;						// HSP execute mode
+	int waitcount;						// counter for wait
+	int waitbase;						// wait sleep base
+	int waittick;						// next tick for await
+	int lasttick;						// previous tick
+	int sublev;							// subroutine level
+	LOOPDAT mem_loop[HSP3_REPEAT_MAX];	// repeat loop info
+	int looplev;						// repeat loop level
+	HSPERROR err;						// error code
+	int hspstat;						// HSP status
+	HSPPTRINT stat;						// sysvar 'stat'
+	HSPPTRINT strsize;					// sysvar 'strsize'
+	char *refstr;						// RefStr Buffer
+	char *fnbuffer;						// buffer for FILENAME
+	void *instance;						// Instance Handle (windows)
+	int intwnd_id;						// Window ID (interrupt)
+	PVal *note_pval;					// MemNote pval
+	APTR note_aptr;						// MemNote aptr
+	PVal *notep_pval;					// MemNote pval (previous)
+	APTR notep_aptr;					// MemNote aptr (previous)
+	char *stmp;							// String temporary buffer
+
+	void *prmstack;						// Current parameter stack area
+	LIBDAT *mem_linfo;					// Library info
+	STRUCTPRM *mem_minfo;				// Parameter info
+	STRUCTDAT *mem_finfo;				// Function/Struct info
+	int retval_level;					// subroutine level (return code)
+	int endcode;						// End result code
+	void (*msgfunc) (HSPCTX *);			// Message Callback Proc.
+	void *wnd_parent;					// Parent Window Handle
+	double refdval;						// sysvar 'refdval'
+	char *cmdline;						// Command Line Parameters (HSPAPI)
+
+	HSPEXINFO *exinfo2;					// HSP function data(3.1)
+
+	int	prmstack_max;					// Parameter Stack Max(hsp3cnv) (3.3)
+	int *dsindex;						// DSBuffer index (3.6)
+	int dsindex_size;					// DSBuffer index size (3.6)
+	int language;						// HSPCTX_LANGUAGE_* flag (3.6)
+	int callback_flag;					// Callback flag (3.6)
+	char *modfilename;					// Module File Name Parameters (HSPAPI)
+	char *tvfoldername;					// HSPTV Folder Name Parameters (HSPAPI)
+	char *homefoldername;				// System Folder Name Parameters (HSPAPI)
+	char langcode[4];					// Language country code (2byte ansi)
+
+	char *estmp;						// Extra string buffer
+	int estmp_ptr;						// Extra string buffer pointer
+	int estmp_max;						// Extra string buffer size
+
+	} HSPCTX;
+
+	Details of each field are as follows:
+
+	HSPHED *hsphed;			// HSP object file header
+
+	Pointer to the HSP object file (ax file) header.
+
+	unsigned short *mcs;		// current code segment ptr
+	unsigned short *mem_mcs;	// code segment ptr
+
+	Pointers to the currently executing code position and the start of the
+	intermediate code segment.
+
+	char *mem_mds;			// data segment ptr
+
+	Pointer to the data segment where static data is stored.
+
+	unsigned char *mem_di;		// Debug info ptr
+
+	Pointer to the Debug Info segment.
+
+	int *mem_ot;			// object temp segment ptr
+
+	Pointer to the OT segment where label information is stored.
+
+	IRQDAT *mem_irq;		// IRQ data ptr
+	int irqmax;			// IRQ data count
+
+	Information on internal HSP interrupt sources (IRQDAT).
+	irqmax holds the number of IRQDAT entries stored.
+
+	HSPPTRINT iparam;		// IRQ Info data1
+	HSPPTRINT wparam;		// IRQ Info data2
+	HSPPTRINT lparam;		// IRQ Info data3
+
+	Hold the values of system variables iparam, wparam, and lparam.
+
+	PVal *mem_var;			// var storage index
+
+	Pointer to the array holding global variable information.
+
+	HSPEXINFO30 exinfo;		// HSP function data
+
+	Contains the HSPEXINFO30 structure.
+	This field is provided for HSP3.0 compatibility; normally use the
+	HSPEXINFO structure referenced by the exinfo2 member.
+
+	int runmode;			// HSP execute mode
+
+	Stores the current execution mode.
+
+	int waitcount;			// counter for wait
+
+	Stores the counter for wait/await commands.
+
+	int waitbase;			// wait sleep base
+
+	Stores the Sleep time unit for the await command.
+
+	int waittick;			// next tick for await
+	int lasttick;			// previous tick
+
+	Stores the next tick and previous tick values for the await command.
+
+	int sublev;			// subroutine level
+
+	Stores the subroutine nesting depth.
+
+	LOOPDAT mem_loop[HSP3_REPEAT_MAX];	// repeat loop info
+	int looplev;			// repeat loop level
+
+	Stores information used by repeat-loop statements.
+
+	HSPERROR err;			// error code
+
+	Stores the error code when an error occurs.
+
+	int hspstat;			// HSP status
+
+	Stores the value of the system variable hspstat.
+
+	HSPPTRINT stat;			// sysvar 'stat'
+
+	Stores the value of the system variable stat.
+
+	HSPPTRINT strsize;		// sysvar 'strsize'
+
+	Stores the value of the system variable strsize.
+
+	char *refstr;			// RefStr Buffer
+
+	Stores the contents of the system variable refstr.
+
+	void *instance;			// Instance Handle (windows)
+
+	Stores the Windows instance handle.
+
+	char *fnbuffer;			// buffer for FILENAME
+
+	Pointer to the temporary filename buffer used during interrupts/events.
+
+	int intwnd_id;			// Window ID (interrupt)
+
+	Stores the ID of the window where an interrupt occurred.
+
+	PVal *note_pval;					// MemNote pval
+	APTR note_aptr;						// MemNote aptr
+
+	Stores information about the variable currently selected by the memory
+	notepad command (notesel).
+
+	PVal *notep_pval;					// MemNote pval (previous)
+	APTR notep_aptr;					// MemNote aptr (previous)
+
+	Stores information about the variable selected prior to the latest
+	notesel command.
+
+	char *stmp;						// String temporary buffer
+
+	Area usable for function return values and temporary string storage
+	during command evaluation. This is a string pointer managed by the
+	strbuf (sb*) library.
+
+	void *prmstack;						// Current parameter stack area
+
+	Stores stack parameters referenced inside subroutines and user-defined
+	commands. Multiple frames of stack parameters may be stacked here.
+
+	LIBDAT *mem_linfo;					// Library info
+
+	Pointer to LIBDAT structures managing external DLLs, COM objects, etc.
+
+	STRUCTPRM *mem_minfo;				// Parameter info
+
+	Pointer to STRUCTPRM structures managing parameter info for external
+	DLLs, COM objects, modules, etc.
+
+	STRUCTDAT *mem_finfo;				// Function/Struct info
+
+	Pointer to STRUCTDAT structures managing module variables and
+	user-defined command/function definitions.
+
+	int retval_level;					// subroutine level (return code)
+
+	Stores the subroutine nesting level when an interrupt occurs.
+	This value is managed by the system.
+
+	int endcode;						// End result code
+
+	Stores the exit result code passed back to the system when the script
+	terminates.
+
+	void (*msgfunc) (HSPCTX *);			// Message Callback Proc.
+
+	Pointer to the function that processes window messages.
+
+	void *wnd_parent;					// Parent Window Handle
+
+	Stores the parent window handle passed when creating HSP windows.
+
+	double refdval;						// sysvar 'refdval'
+
+	Stores the value of the system variable refdval.
+
+	char *cmdline;						// Command Line Parameters
+
+	Stores the command-line parameters.
+
+	HSPEXINFO *exinfo2;					// HSP function data(3.1)
+
+	Pointer to the HSPEXINFO structure.
+	Available only in HSP3.1 and later.
+
+	int prmstack_max;					// Parameter Stack Max(hsp3cnv) (3.3)
+	int *dsindex;						// DSBuffer index (3.6)
+	int dsindex_size;					// DSBuffer index size (3.6)
+	int language;						// HSPCTX_LANGUAGE_* flag (3.6)
+	int callback_flag;					// Callback flag (3.6)
+	char *modfilename;					// Module File Name Parameters (HSPAPI)
+	char *tvfoldername;					// HSPTV Folder Name Parameters (HSPAPI)
+	char *homefoldername;				// System Folder Name Parameters (HSPAPI)
+	char langcode[4];					// Language country code (2byte ansi)
+	char *estmp;						// Extra string buffer
+	int estmp_ptr;						// Extra string buffer pointer
+	int estmp_max;						// Extra string buffer size
+
+	Extended members added in HSP3.3 and later.
+	dsindex/dsindex_size hold the string table for strexchange;
+	language/langcode hold language information (HSPCTX_LANGUAGE_EN=0 /
+	HSPCTX_LANGUAGE_JP=1); callback_flag indicates callback execution
+	state; modfilename/tvfoldername/homefoldername hold various path
+	strings; and estmp* manage the extended temporary string buffer.
+
+
+About Library Information
+
+	The following members of the HSPCTX structure represent library
+	information defined by the script, storing composite parameter metadata
+	for external DLLs, COM objects, module variables, etc.
+
+	LIBDAT *mem_linfo;				// Library info
+
+	Provides a pointer to LIBDAT structures storing library information.
+	The LIBDAT structure is defined as follows:
+
+		typedef struct LIBDAT {
+			int	flag;		// initalize flag
+			int	nameidx;	// function name index (DS)
+						// Interface IID ( Com Object )
+			void	*hlib;		// Lib handle
+			int	clsid;		// CLSID (DS) ( Com Object )
+		} LIBDAT;
+
+	Library information is managed via indices mem_linfo[0] through
+	mem_linfo[...], and is referenced from mem_finfo.
+
+	LIBDAT stores information corresponding to #uselib, #usecom, etc.
+	The type of each entry is determined by the flag member, which takes
+	one of the following values:
+
+		#define LIBDAT_FLAG_NONE 0	// Disabled / unused
+		#define LIBDAT_FLAG_DLL 1	// DLL (not yet imported)
+		#define LIBDAT_FLAG_DLLINIT 2	// DLL (imported)
+		#define LIBDAT_FLAG_MODULE 3	// Module variable
+		#define LIBDAT_FLAG_COMOBJ 4	// Defined COM object
+
+	nameidx stores a DS index indicating the library (DLL) name or
+	interface IID. A DS index is an offset into mem_mds (the data segment),
+	so the actual pointer can be obtained via
+	"&hspctx->mem_mds[ds_index]".
+	hlib stores the handle of the imported DLL.
+	clsid stores the DS index of the class ID for a COM object definition.
+
+
+	STRUCTDAT *mem_finfo;				// Function/Struct info
+
+	Provides a pointer to STRUCTDAT structures storing individual function
+	and structure definitions.
+	The STRUCTDAT structure is defined as follows:
+
+		#ifdef PTR64BIT
+		typedef struct STRUCTDAT {
+			short	index;		// base LIBDAT index
+			short	subid;		// struct index
+			int	prmindex;	// STRUCTPRM index(MINFO)
+			int	prmmax;		// number of STRUCTPRM
+			int	nameidx;	// name index (DS)
+			int	size;		// struct size (stack)
+			int	otindex;	// OT index(Module) / cleanup flag(Dll)
+			void	*proc;		// proc address
+			int	funcflag;	// function flags(Module)
+		} STRUCTDAT;
+		#else
+		typedef struct STRUCTDAT {
+			short	index;		// base LIBDAT index
+			short	subid;		// struct index
+			int	prmindex;	// STRUCTPRM index(MINFO)
+			int	prmmax;		// number of STRUCTPRM
+			int	nameidx;	// name index (DS)
+			int	size;		// struct size (stack)
+			int	otindex;	// OT index(Module) / cleanup flag(Dll)
+			union {
+				void	*proc;		// proc address
+				int	funcflag;	// function flags(Module)
+			};
+		} STRUCTDAT;
+		#endif
+
+		(On 64-bit platforms, HED_LIBDAT and HED_STRUCTDAT are defined
+		separately for the ax file format and expanded into runtime
+		LIBDAT/STRUCTDAT structures on load.)
+
+	Each STRUCTDAT holds information for one user-defined command,
+	function, or struct defined in the script (#deffunc, #defcfunc, #func,
+	#cfunc, #comfunc, etc.).
+	index indicates the corresponding library info index (referring to the
+	associated LIBDAT structure; for module definitions, special values
+	STRUCTDAT_INDEX_FUNC (-1), STRUCTDAT_INDEX_CFUNC (-2), or
+	STRUCTDAT_INDEX_STRUCT (-3) are stored).
+	funcflag stores module command flags (such as
+	STRUCTDAT_FUNCFLAG_CLEANUP = 0x10000).
+	subid stores the index ID of this STRUCTDAT entry itself (i.e., the
+	index in "&hspctx->mem_finfo[index_id]").
+	However, for special entry types, one of the following values is
+	stored:
+
+		#define STRUCTPRM_SUBID_DLL -3		// External DLL command
+		#define STRUCTPRM_SUBID_DLLINIT -4	// External DLL command (*)
+		#define STRUCTPRM_SUBID_OLDDLL -5	// Legacy external DLL command
+		#define STRUCTPRM_SUBID_OLDDLLINIT -6	// Legacy external DLL command (*)
+		#define STRUCTPRM_SUBID_COMOBJ -7	// COM call command
+
+		STRUCTPRM_SUBID_OLDDLL and STRUCTPRM_SUBID_OLDDLLINIT indicate
+		legacy (HSP2.x-compatible) DLL commands.
+		(*) Entries ending in INIT indicate that the function has
+		    already been imported.
+
+	Actual parameter metadata is stored at the index given by prmindex, in
+	the STRUCTPRM structure at "&hspctx->mem_minfo[prmindex]".
+	prmmax indicates the number of parameters. For example, if prmmax is 3,
+	this entry has 3 parameters at prmindex, prmindex+1, and prmindex+2.
+	nameidx stores the DS index of the name string (or function name).
+	size stores the stack memory size (in bytes) used by the parameters.
+	proc stores the imported function address for external DLL commands.
+	otindex has different meanings depending on the entry type:
+
+		User-defined command/function : OT index (label info)
+		External DLL command/function : DLL function flags (bitwise OR)
+		                                STRUCTDAT_OT_CLEANUP(1) / STATEMENT(2) / FUNCTION(4)
+		COM object method             : Import ID (vtable index / ordinal)
+		Module variable definition    : 0 (none) or STRUCTDAT index of #modterm destructor
+
+
+	STRUCTPRM *mem_minfo;				// Parameter info
+
+	Provides a pointer to STRUCTPRM structures containing parameter
+	metadata referenced from STRUCTDAT entries.
+	The STRUCTPRM structure is defined as follows:
+
+		typedef struct STRUCTPRM {
+			short	mptype;		// Parameter type
+			short	subid;		// struct index
+			int	offset;		// offset from top
+		} STRUCTPRM;
+
+	mptype stores a value indicating the parameter type, normally one of:
+
+		#define MPTYPE_NONE 0
+		#define MPTYPE_VAR 1		// Variable
+		#define MPTYPE_STRING 2		// String
+		#define MPTYPE_DNUM 3		// Real number (64-bit float)
+		#define MPTYPE_INUM 4		// Integer
+		#define MPTYPE_STRUCT 5		// Module variable type
+		#define MPTYPE_LABEL 7		// Label type
+		#define MPTYPE_INT64 8		// 64-bit integer (HSP3.8+)
+
+		#define MPTYPE_LOCALVAR -1	// Local variable
+		#define MPTYPE_ARRAYVAR -2	// Array variable
+		#define MPTYPE_SINGLEVAR -3	// Variable itself (no array)
+		#define MPTYPE_FLOAT -4		// 32-bit float
+		#define MPTYPE_STRUCTTAG -5	// Module variable type tag
+		#define MPTYPE_LOCALSTRING -6	// Local string
+		#define MPTYPE_MODULEVAR -7	// Module variable name
+		#define MPTYPE_PPVAL -8		// Pointer to PVal
+		#define MPTYPE_PBMSCR -9	// Pointer to BMSCR
+		#define MPTYPE_PVARPTR -10	// Pointer to variable data
+		#define MPTYPE_IMODULEVAR -11	// Module variable name (modinit)
+
+		#define MPTYPE_IOBJECTVAR -12	// COM object type
+		#define MPTYPE_LOCALWSTR -13	// Local string (Unicode)
+		#define MPTYPE_FLEXSPTR -14	// sptr
+		#define MPTYPE_FLEXWPTR -15	// wptr
+		#define MPTYPE_PTR_REFSTR -16	// Pointer to refstr
+		#define MPTYPE_PTR_EXINFO -17	// Pointer to HSPEXINFO
+		#define MPTYPE_PTR_DPMINFO -18	// Pointer to DPM info
+		#define MPTYPE_NULLPTR -19	// NULL pointer
+		#define MPTYPE_TMODULEVAR -20	// Module variable name (modterm)
+
+	subid normally stores the index of the related STRUCTDAT entry (i.e.,
+	the index in "&hspctx->mem_finfo[subid]").
+	For external DLL commands and module variable members, this is the
+	index of the owning STRUCTDAT; for module-variable parameters of
+	user-defined commands, it is the index of the corresponding module's
+	STRUCTDAT.
+	However, for ordinary parameters and local variables of user-defined
+	commands, the following value is stored:
+
+		#define STRUCTPRM_SUBID_STACK -1 // Parameter/local variable on stack
+
+	(STRUCTPRM_SUBID_STID (-2) is used internally by the compiler to refer
+	to the owning STRUCTDAT index and is not stored in the ax file.)
+
+
+About the PVal Structure
+
+	The PVal structure holds metadata describing data stored in a variable.
+	It is defined in hspvar_core.h as follows:
+
+	//	PVAL structure
+	//
+	typedef struct
+	{
+		//	Memory Data structure (2.5 compatible)
+		//
+		short	flag;		// type of val
+		short	mode;		// mode (0=normal/1=clone/2=alloced)
+		int		len[5];		// length of array 4byte align (dim)
+		int		size;		// size of Val
+		char	*pt;		// ptr to array
+
+		//	Memory Data structure (3.0 compatible)
+		//
+		void	*master;			// Master pointer for data
+		unsigned short	support;	// Support Flag
+		short	arraycnt;			// Array Set Count
+		int		offset;				// Array Data Offset
+		int		arraymul;			// Array Multiple Value
+	} PVal;
+
+	The leading fields are completely compatible with the PVAL2 structure
+	from HSP2.5 onward, while the fields added in HSP3.0 enable many
+	extended features.
+	Because all operations on PVal are performed through storage core
+	functions, you rarely manipulate individual fields directly.
+	Details of each field are as follows:
+
+	short	flag;		// type of val
+
+	Stores the variable type -- one of the following standard IDs or an
+	extended VarType value:
+
+		#define HSPVAR_FLAG_LABEL 1	// Label type (label)
+		#define HSPVAR_FLAG_STR 2	// String (str)
+		#define HSPVAR_FLAG_DOUBLE 3	// 64-bit real (double)
+		#define HSPVAR_FLAG_INT 4	// 32-bit integer (int)
+		#define HSPVAR_FLAG_STRUCT 5	// Module variable (struct)
+		#define HSPVAR_FLAG_COMSTRUCT 6	// COM object (comobj)
+		// 7 is reserved for VARIANT type (HSPVAR_FLAG_VARIANT)
+		#define HSPVAR_FLAG_INT64 8	// 64-bit integer (int64)
+
+	short	mode;		// mode (HSPVAR_MODE_*)
+
+	Stores the allocation mode of the variable:
+
+		#define HSPVAR_MODE_NONE -1	// Uninitialized / invalid
+		#define HSPVAR_MODE_MALLOC 1	// Normally allocated memory
+		#define HSPVAR_MODE_CLONE 2	// Clone variable
+
+	int	len[5];		// length of array 4byte align (dim)
+
+	Stores array dimension sizes.
+	For "dim a, p1, p2, p3, p4", p1 is stored in len[1], p2 in len[2],
+	p3 in len[3], and p4 in len[4].
+
+	int		size;		// size of Val
+
+	Stores the total allocated memory size of the variable.
+
+	char	*pt;		// ptr to Val
+
+	Pointer to the memory storing the variable's actual contents.
+	Normally, for an array variable, contiguous memory is allocated
+	starting at this address. However, because some types such as strings
+	store data differently, always manipulate variable contents through
+	storage core functions.
+
+	unsigned short	support;	// Support Flag
+	short	arraycnt;	// Array Set Count
+	int		offset;		// Array Data Offset
+	int		arraymul;	// Array Multiple Value
+	void	*master;	// Master pointer for data
+
+	These fields are used by storage core functions and the variable
+	management subsystem. support holds the variable support flags
+	(HSPVAR_SUPPORT_*), and the other fields store information for
+	variable-length arrays and master data pointers.
+
+
+About Storage Core Functions (HspVarProc)
+
+
+	The HspVarProc structure holds per-type metadata and callbacks for
+	variable types. By setting up corefunc (storage core functions) in this
+	structure, you can manage new variable types.
+	It is defined in hspvar_core.h as follows:
+
+	//		command execute core function
+	//
+	typedef struct
+	{
+	//		Data fields
+	//
+	short flag;							// Type ID (set by parent application)
+	short aftertype;					// Result type ID after operation
+	short version;						// Type runtime version (0x100 = 1.0)
+	unsigned short support;				// Support flags (HSPVAR_SUPPORT_*)
+	short basesize;						// Size per element in bytes (-1 if variable-length)
+	short opt;							// (Unused)
+
+	char *vartype_name;					// Pointer to type name string
+	char *user;							// User data (unused)
+
+	//		System reference / type conversion
+	//
+	void *(*Cnv)( const void *buffer, int flag );
+	void *(*CnvCustom)( const void *buffer, int flag );
+	PDAT *(*GetPtr)( PVal *pval );
+
+	void *(*ArrayObjectRead)( PVal *pval, int *mptype );// Array element selection (associative array / read)
+	void (*ArrayObject)( PVal *pval );							// Array element selection (associative array / write prep)
+	void (*ObjectWrite)( PVal *pval, void *data, int type );	// Assignment when HSPVAR_SUPPORT_NOCONVERT is set
+	void (*ObjectMethod)( PVal *pval );							// Method invocation on variable
+
+	void (*Alloc)( PVal *pval, const PVal *pval2 );		// Allocate variable memory
+	void (*Free)( PVal *pval );						// Free variable memory
+
+	int (*GetSize)( const PDAT *pdat );			// Return memory size used by element (for variable-length types)
+	int (*GetUsing)( const PDAT *pdat );			// Return whether element is in use (for varuse function)
+
+	//		Return pointer and size of variable buffer (binary)
+	//		(For variable-length types (str), returns only the single selected element's binary)
+	//		(For fixed-length types (int, double), returns the entire array's binary)
+	//		(size receives the allocated memory size)
+	void *(*GetBlockSize)( PVal *pval, PDAT *pdat, int *size );
+
+	//		Allocate a memory block for binary data
+	//		(For variable-length types (str), forcibly allocates the requested block size)
+	//		(For fixed-length types, does nothing)
+	void (*AllocBlock)( PVal *pval, PDAT *pdat, int size );
+
+	//		Assignment function (matching type is guaranteed)
+	//
+	void (*Set)( PVal *pval, PDAT *pdat, const void *in );
+
+	//		Operator functions (matching type is guaranteed)
+	//
+	void (*AddI)( PDAT *pval, const void *val );
+	void (*SubI)( PDAT *pval, const void *val );
+	void (*MulI)( PDAT *pval, const void *val );
+	void (*DivI)( PDAT *pval, const void *val );
+	void (*ModI)( PDAT *pval, const void *val );
+
+	void (*AndI)( PDAT *pval, const void *val );
+	void (*OrI)( PDAT *pval, const void *val );
+	void (*XorI)( PDAT *pval, const void *val );
+
+	void (*EqI)( PDAT *pval, const void *val );
+	void (*NeI)( PDAT *pval, const void *val );
+	void (*GtI)( PDAT *pval, const void *val );
+	void (*LtI)( PDAT *pval, const void *val );
+	void (*GtEqI)( PDAT *pval, const void *val );
+	void (*LtEqI)( PDAT *pval, const void *val );
+
+	void (*RrI)( PDAT *pval, const void *val );
+	void (*LrI)( PDAT *pval, const void *val );
+	} HspVarProc;
+
+
+	short flag;		// Type ID (set by parent application)
+
+	Stores the ID assigned to each type.
+	Constants such as HSPVAR_FLAG_INT represent type IDs.
+	This value is stored in the flag field of PVal structures.
+
+	short aftertype;	// Result type ID after operation
+
+	If an operator changes the resulting type, notify the system of the
+	post-operation type ID through this field.
+
+	short version;		// Type runtime version (0x100 = 1.0)
+	unsigned short support;	// Support flags (HSPVAR_SUPPORT_*)
+	short basesize;		// Size per element in bytes (-1 if variable-length)
+	short opt;		// (Unused)
+	char *vartype_name;	// Pointer to type name string
+	char *user;		// User data (unused)
+
+	These fields must be configured when initializing the storage core
+	function; internal behavior is determined from them.
+	support is a bitwise combination of the following flags:
+
+	HSPVAR_SUPPORT_STORAGE		// Fixed-length storage support
+	HSPVAR_SUPPORT_FLEXSTORAGE	// Variable-length storage support
+	HSPVAR_SUPPORT_FIXEDARRAY	// Fixed array support
+	HSPVAR_SUPPORT_FLEXARRAY	// Dynamic/flexible array support
+	HSPVAR_SUPPORT_ARRAYOBJ		// Associative array support
+	HSPVAR_SUPPORT_FLEXSIZE		// Variable-length per-element data
+	HSPVAR_SUPPORT_NOCONVERT	// Disable type conversion on assignment
+	HSPVAR_SUPPORT_VARUSE		// Enable varuse() check
+	HSPVAR_SUPPORT_TEMPVAR		// Use as temporary variable
+	HSPVAR_SUPPORT_FIXEDTYPE	// (debug) Fixed-type variable
+	HSPVAR_SUPPORT_FIXEDVALUE	// (debug) Fixed-value variable
+	HSPVAR_SUPPORT_SETNOTICE	// (debug) Notify on assignment
+	HSPVAR_SUPPORT_ARRAYNOTICE	// (debug) Notify on assignment (all elements)
+	HSPVAR_SUPPORT_USER1		// User flag 1
+	HSPVAR_SUPPORT_USER2		// User flag 2
+
+	When a variable is initialized, support is copied into the PVal
+	structure's support field.
+	vartype_name identifies the type by name; it must be lowercase ASCII
+	and must not conflict with any other type's name.
+
+	The user data pointer and user flags are free for the storage core
+	function to use as needed.
+
+
+	PDAT *(*GetPtr)( PVal *pval );
+
+	Returns a pointer to the actual element data referenced by pval.
+	(PDAT * represents a pointer to the element's raw data.)
+	If the type supports array variables, compute the element pointer using
+	the offset field (pval->offset).
+
+
+	void *(*ArrayObjectRead)( PVal *pval, int *mptype );// Array element selection (associative array / read)
+	void (*ArrayObject)( PVal *pval );	// Array element selection (associative array / write prep)
+	void (*ObjectWrite)( PVal *pval, void *data, int type );	// Assignment when HSPVAR_SUPPORT_NOCONVERT is set
+	void (*ObjectMethod)( PVal *pval );	// Method invocation on variable
+
+	Called for array indexing when the type supports associative arrays
+	(HSPVAR_SUPPORT_ARRAYOBJ).
+	The HSP3 core invokes these functions while parsing intermediate code
+	immediately following a variable name. ArrayObject and ArrayObjectRead
+	must properly parse the intermediate code and return the appropriate
+	result.
+	ArrayObject is called when an array subscript is specified during
+	variable assignment or variable parameter passing. After inspecting the
+	subscript in ArrayObject, the system calls ObjectWrite if an assignment
+	takes place. ObjectWrite must assign the appropriate value according to
+	the selected element.
+
+	ArrayObjectRead is called when reading a variable's value.
+	Set (*mptype) to the type ID (HSPVAR_FLAG_*) of the returned value and
+	return a pointer to the actual data. If the returned value has the same
+	type as this variable type, (*mptype) can be left unchanged.
+	To parse intermediate code, use the functions in HSPEXINFO just as in
+	commands and functions.
+	ObjectMethod is called when a method is invoked via the mcall command,
+	allowing each type to implement its own method execution mechanism.
+
+
+	void *(*Cnv)( const void *buffer, int flag );
+
+	Converts a value from the type requested by flag into this type.
+	flag specifies a built-in type such as HSPVAR_FLAG_INT,
+	HSPVAR_FLAG_INT64, HSPVAR_FLAG_DOUBLE, or HSPVAR_FLAG_STR; for
+	unsupported types, you may raise an HSPVAR_ERROR_TYPEMISS error.
+	buffer points to data of the type specified by flag. Return a pointer
+	to the converted value. Do not modify the contents of buffer.
+
+
+	void *(*CnvCustom)( const void *buffer, int flag );
+
+	Converts a value from this type into the type requested by flag.
+	flag specifies a built-in type such as HSPVAR_FLAG_INT,
+	HSPVAR_FLAG_INT64, HSPVAR_FLAG_DOUBLE, or HSPVAR_FLAG_STR; for
+	unsupported types, you may raise an HSPVAR_ERROR_TYPEMISS error.
+	buffer points to data of this type. Return a pointer to the converted
+	value. Do not modify the contents of buffer.
+	This function is called for type conversion when an operation is
+	performed between a built-in type value and a custom type value.
+
+
+	void (*Alloc)( PVal *pval, const PVal *pval2 );		// Allocate variable memory
+
+	Allocates and initializes the memory required by pval.
+	If pval2 is NULL, this is a new allocation.
+	If pval2 is non-NULL, reallocate while inheriting the contents of
+	pval2. In that case, copy the existing data based on pval2's size and
+	pt, and free the old pt as well.
+
+	Example:
+		if ( pval2 != NULL ) {
+			memcpy( pt, pval->pt, pval->size );
+			free( pval->pt );
+		}
+
+
+	void (*Free)( PVal *pval );				// Free variable memory
+
+	Frees the memory allocated by pval.
+	In most cases, the HSP3 core invokes this automatically.
+
+
+	int (*GetSize)( const PDAT *pdat );	// Return memory size used by element (for variable-length types)
+
+	Returns the size (in bytes) of the data pointed to by pdat.
+	This function is called when the per-element size is variable
+	(basesize == -1). For fixed-size types, simply return basesize.
+
+
+	int (*GetUsing)( const PDAT *pdat );	// Return whether element is in use (for varuse function)
+
+	Called by the varuse function for types with the HSPVAR_SUPPORT_VARUSE
+	flag set. Return 1 (non-zero) if the element pointed to by pdat is in
+	use, or 0 if unused.
+
+
+	void *(*GetBlockSize)( PVal *pval, PDAT *pdat, int *size );
+
+	Returns the pointer and allocated size of the variable's binary buffer.
+	For variable-length element types, this applies only to the single
+	selected array element; for fixed-length types (int, double, etc.), it
+	returns the entire array's binary buffer.
+	Store the allocated memory size in (*size).
+
+
+	void (*AllocBlock)( PVal *pval, PDAT *pdat, int size );
+
+	Allocates a memory block for binary data.
+	Used to forcibly reserve a block size for variable-length element types
+	(such as str). For fixed-length types, this may do nothing.
+
+	void (*Set)( PVal *pval, PDAT *pdat, const void *in );	// Assignment
+	void (*AddI)( PDAT *pdat, const void *val );	// Operator +
+	void (*SubI)( PDAT *pdat, const void *val );	// Operator -
+	void (*MulI)( PDAT *pdat, const void *val );	// Operator *
+	void (*DivI)( PDAT *pdat, const void *val );	// Operator /
+	void (*ModI)( PDAT *pdat, const void *val );	// Operator \
+
+	void (*AndI)( PDAT *pdat, const void *val );	// Operator &
+	void (*OrI)( PDAT *pdat, const void *val );	// Operator |
+	void (*XorI)( PDAT *pdat, const void *val );	// Operator ^
+
+	void (*EqI)( PDAT *pdat, const void *val );	// Operator =
+	void (*NeI)( PDAT *pdat, const void *val );	// Operator !=
+	void (*GtI)( PDAT *pdat, const void *val );	// Operator >
+	void (*LtI)( PDAT *pdat, const void *val );	// Operator <
+	void (*GtEqI)( PDAT *pdat, const void *val );	// Operator >=
+	void (*LtEqI)( PDAT *pdat, const void *val );	// Operator <=
+
+	void (*RrI)( PDAT *pdat, const void *val );	// Operator >>
+	void (*LrI)( PDAT *pdat, const void *val );	// Operator <<
+
+	Operator implementation functions corresponding to each operator.
+	The data passed in PDAT is guaranteed to match this type.
+	Each operator computes the result of pdat and val and stores it back
+	into pdat.
+
+
+About HSP Header Information
+
+	The HSPHED structure summarizes metadata contained in an HSP object
+	file, and can be accessed via the hsphed member of HSPCTX.
+	HSPHED is defined in hsp3struct.h as follows:
+
+	typedef struct HSPHED
+	{
+	//		HSP3.0 header structure
+	//
+
+	char	h1;					// magic code1
+	char	h2;					// magic code2
+	char	h3;					// magic code3
+	char	h4;					// magic code4
+	int		version;			// version number info
+	int		max_val;			// max count of VAL Object
+	int		allsize;			// total file size
+
+	int		pt_cs;				// ptr to Code Segment
+	int		max_cs;				// size of CS
+	int		pt_ds;				// ptr to Data Segment
+	int		max_ds;				// size of DS
+
+	int		pt_ot;				// ptr to Object Temp
+	int		max_ot;				// size of OT
+	int		pt_dinfo;			// ptr to Debug Info
+	int		max_dinfo;			// size of DI
+
+	int		pt_linfo;			// ptr to LibInfo(2.3)
+	int		max_linfo;			// size of LibInfo(2.3)
+	int		pt_finfo;			// ptr to FuncInfo(2.3)
+	int		max_finfo;			// size of FuncInfo(2.3)
+
+	int		pt_minfo;			// ptr to ModInfo(2.5)
+	int		max_minfo;			// size of ModInfo(2.5)
+	int		pt_finfo2;			// ptr to FuncInfo2(2.5)
+	int		max_finfo2;			// size of FuncInfo2(2.5)
+
+	int		pt_hpidat;			// ptr to HPIDAT(3.0)
+	short	max_hpi;			// size of HPIDAT(3.0)
+	short	max_varhpi;			// Num of Vartype Plugins(3.0)
+	int		bootoption;			// bootup options
+	int		runtime;			// ptr to runtime name
+
+	//		HSP3.5 extra header structure
+	//
+	int		pt_sr;				// ptr to Runtime Option Segment
+	int		max_sr;				// size of Runtime Option Segment
+	int		pt_exopt;			// Extra Option Segment (3.6)
+	int		max_exopt;			// size of Extra Option Segment (3.6)
+
+	} HSPHED;
+
+
+Getting and Setting Array Variables
+
+	Calling code_getva retrieves both the variable and its array element
+	index simultaneously. The variable is returned as a PVal pointer, and
+	the array element is returned as an APTR value.
+	An APTR of 0 indicates element 0 (or that no array subscript was
+	specified).
+	APTR is a linear index into the array; its upper bound is the maximum
+	flattened index across all dimensions. For a 1D array, APTR values
+	0, 1, 2, ... directly correspond to the array element indices.
+
+	Because APTR returned by code_getva is already bounds-checked, plugins
+	do not normally need to perform range checks themselves.
+
+	If a plugin needs to select an arbitrary array element directly, use
+	the HspFunc_array function as follows (APTR == pval->offset):
+
+		HspVarCoreReset( pval );// Reset array pointer
+		HspFunc_array( pval, 0 );// 1st dimension
+		HspFunc_array( pval, 0 );// 2nd dimension
+		HspFunc_array( pval, 0 );// 3rd dimension
+		HspFunc_array( pval, 0 );// 4th dimension
+
+	To expand an array, use the HspFunc_redim function:
+
+		void (*HspFunc_redim)( PVal *pval, int lenid, int len );
+
+	This expands dimension lenid (1-4) of variable pval to size len.
+
+
+Notes on code_getprm
+
+	The code_getprm function, which retrieves a parameter of arbitrary
+	type, operates through the temporary variable mpval.
+	Note that mpval is NOT the PVal pointer of a variable passed in the
+	script (unlike the PVal pointer retrieved by code_getva).
+	Furthermore, because mpval is managed by the system, avoid modifying
+	its value, changing its type, or altering the contents of the
+	structure.
+
+
+Notes on the logfont Member of the BMSCR Structure
+
+	The logfont member of the BMSCR structure changed starting with HSP3.6:
+
+	LOGFONT	*logfont;			// logical font (HSP3.6 and later)
+	LOGFONT	logfont;			// logical font (prior to HSP3.6)
+
+	logfont stores the selected logical font structure.
+	Prior to HSP3.6 it was defined as an inline LOGFONT structure, whereas
+	from HSP3.6 onward it was changed to a pointer.
+	Plugins rarely manipulate this member, but be careful if yours does.
+	Even in HSP3.6 and later, padding (int logopt[14]) is included so the
+	size matches the legacy LOGFONTA structure (60 bytes) on 32-bit ANSI
+	builds; however, note that pointer size and structure size differ on
+	64-bit builds and Unicode builds (LOGFONTW).
+
+
+Notes on Creating Functions
+
+	If a DLL function runs a long loop, it will starve Windows tasks across
+	the system, so try to return as quickly as possible. This is the same
+	precaution as for HSP tasks in general.
+	HSP itself runs single-threaded, though a plugin may use multiple
+	threads internally. Even in that case, be careful not to modify
+	HSP-side values while HSP is executing.
+
+
+Closing
+
+	For inquiries, comments, or feedback regarding this document, please
+	contact the e-mail address below. (Please note that replies may take
+	some time.)
+	For licensing terms, please refer to readme.txt.
+
+	Homepage: http://www.onionsoft.net/
+        e-mail  : onitama@onionsoft.net
+
+------------------------------------------------------------------------------
+                                                     HSPDLL.TXT / end of file
+------------------------------------------------------------------------------
