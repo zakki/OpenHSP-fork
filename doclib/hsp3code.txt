@@ -320,7 +320,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	     15  | TYPE_PROGCMD   | プログラム制御命令(code=コマンドID)
 	     16  | TYPE_DLLFUNC   | 外部DLL拡張命令・関数(code=コマンドID)
 	     17  | TYPE_DLLCTRL   | 拡張DLLコントロールコマンド(code=コマンドID)
-	     18  | TYPE_USERDEF   | HSP3拡張プラグインコマンド(code=コマンドID)
+	     18  | TYPE_USERDEF   | ビルトイン拡張・プラグインコマンドの開始ID(code=コマンドID)
 
 
 	Ex1値は、行頭であることを示すフラグ(1ならば行頭となる)、
@@ -728,8 +728,8 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 	比較命令の場合に限り、中間コードの直後に16bit符号なしのオフセット値が
 	埋め込まれています。
 	オフセット値は、比較命令が正しくなかった時(if命令以降をスキップする
-	場合)のCS内ジャンプ先が、直後の位置からの相対値(16bit/unsigned short単位)
-	として記録されています。
+	場合)のCS内ジャンプ先が、オフセット値(16bit)自体の直後の位置を基準とした
+	相対値(16bit/unsigned short単位)として記録されています。
 
 
 ・Debug Info(DINFO)詳細
